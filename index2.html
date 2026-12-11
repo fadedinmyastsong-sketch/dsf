@@ -118,7 +118,7 @@ try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); if (Array.isArr
 tracks = tracks.map(t => ({ id: t.id || parseId(t.url), title: t.title || "", author: t.author || "", url: t.url })).filter(t => t.id);
 
 const $ = id => document.getElementById(id);
-let cur = 0, shuffle = false, loop = true, player = null, ready = false, timer = null;
+let cur = 0, shuffle = false, loop = true, player = null, ready = false, timer = null, isPlaying = false;
 
 function parseId(u) {
   if (!u) return null;
@@ -159,8 +159,18 @@ function renderPanel() {
     const x = document.createElement("button"); x.textContent = "×"; x.setAttribute("aria-label", "삭제");
     x.onclick = () => {
       if (DEFAULT_TRACKS.some(d => parseId(d.url) === t.id)) { $("msg").textContent = "코드에 넣은 곡은 파일에서 지워주세요"; return; }
-      tracks.splice(i, 1); if (cur >= tracks.length) cur = 0;
-      saveUser(); renderAll(); if (ready && tracks[cur]) player.cueVideoById(tracks[cur].id);
+      const wasCur = i === cur;
+      tracks.splice(i, 1); saveUser();
+      if (!tracks.length) {
+        cur = 0;
+        if (ready) { player.stopVideo(); }
+        setPlaying(false); resetProgress();
+      } else if (wasCur) {
+        cur = i >= tracks.length ? 0 : i;
+        if (ready) { player.stopVideo(); player.cueVideoById(tracks[cur].id); }
+        setPlaying(false); resetProgress();
+      } else if (i < cur) { cur--; }
+      renderAll();
     };
     r.append(s, x); p.append(r);
   });
@@ -196,7 +206,11 @@ function onEnded() {
   if (n >= tracks.length && !loop) { setPlaying(false); return; }
   play(n, true);
 }
-function setPlaying(on) { $("ic-play").style.display = on ? "none" : ""; $("ic-pause").style.display = on ? "" : "none"; }
+function resetProgress() {
+  $("fill").style.width = "0%"; $("knob").style.left = "0%";
+  $("cur").textContent = "0:00"; $("dur").textContent = "0:00";
+}
+function setPlaying(on) { isPlaying = on; $("ic-play").style.display = on ? "none" : ""; $("ic-pause").style.display = on ? "" : "none"; }
 
 window.onYouTubeIframeAPIReady = function () {
   player = new YT.Player("player", {
@@ -206,9 +220,10 @@ window.onYouTubeIframeAPIReady = function () {
     events: {
       onReady: () => { ready = true; if (tracks.length) player.cueVideoById(tracks[cur].id); timer = setInterval(tick, 500); },
       onStateChange: e => {
-        if (e.data === YT.PlayerState.PLAYING) setPlaying(true);
-        else if (e.data === YT.PlayerState.PAUSED || e.data === YT.PlayerState.CUED) setPlaying(false);
-        else if (e.data === YT.PlayerState.ENDED) onEnded();
+        const S = YT.PlayerState;
+        if (e.data === S.PLAYING || e.data === S.BUFFERING) setPlaying(true);
+        else if (e.data === S.ENDED) { setPlaying(false); onEnded(); }
+        else setPlaying(false);
       },
       onError: e => {
         const why = { 2: "잘못된 영상 링크예요", 5: "브라우저 재생 오류예요", 100: "삭제되었거나 비공개 영상이에요", 101: "외부 재생이 막힌 영상이에요", 150: "외부 재생이 막힌 영상이에요", 153: "파일로 열었거나 주소 정보가 없어서 막혔어요 (github.io 주소로 열어주세요)" }[e.data] || "재생 오류";
@@ -221,7 +236,7 @@ window.onYouTubeIframeAPIReady = function () {
 const ytTag = document.createElement("script"); ytTag.src = "https://www.youtube.com/iframe_api"; document.head.appendChild(ytTag);
 
 function tick() {
-  if (!ready || !player.getDuration) return;
+  if (!ready || !player.getDuration || !tracks.length) return;
   const d = player.getDuration() || 0, c = player.getCurrentTime() || 0, p = d ? c / d * 100 : 0;
   $("fill").style.width = p + "%"; $("knob").style.left = p + "%";
   $("cur").textContent = fmt(c); $("dur").textContent = fmt(d);
@@ -235,8 +250,12 @@ $("bar").addEventListener("click", e => {
 $("play").onclick = () => {
   if (!tracks.length) { $("author").textContent = "먼저 톱니바퀴에서 곡을 추가하세요"; return; }
   if (!ready) { $("author").textContent = "플레이어를 불러오는 중이거나 YouTube가 막혀 있어요 · 새로고침해 보세요"; return; }
-  const st = player.getPlayerState();
-  if (st === YT.PlayerState.PLAYING) player.pauseVideo(); else player.playVideo();
+  if (isPlaying) {
+    player.pauseVideo(); setPlaying(false);
+    setTimeout(() => { const st = player.getPlayerState(); if (st === 1 || st === 3) player.pauseVideo(); }, 400);
+  } else {
+    player.playVideo();
+  }
 };
 $("next").onclick = () => play(shuffle ? nextIndex() : cur + 1, true);
 $("prev").onclick = () => {
