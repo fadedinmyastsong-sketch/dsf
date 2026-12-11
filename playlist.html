@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Lavender Playlist Widget</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--l50:#F8F6FF;--l100:#F2EEFF;--l200:#E5DDFB;--l300:#CFC1F7;--l400:#9B80EC;--l500:#8B6EE8;--l600:#6D4CE6;--ink:#4B3A9E}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:transparent;font-family:Inter,-apple-system,BlinkMacSystemFont,sans-serif;color:var(--ink)}
+button{font:inherit;color:inherit;cursor:pointer}
+.px{font-family:Silkscreen,monospace;letter-spacing:.08em;text-transform:uppercase;font-size:10px;color:var(--l600)}
+.wrap{height:100%;padding:12px;display:flex;flex-direction:column;gap:8px;align-items:center;justify-content:center}
+.card{position:relative;width:100%;max-width:320px;border-radius:28px;border:1px solid var(--l200);background:linear-gradient(180deg,var(--l50),var(--l100));box-shadow:0 8px 28px rgba(139,110,232,.14);padding:14px}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.icon-btn{width:28px;height:28px;border-radius:12px;border:1px solid var(--l200);background:#fff;display:flex;align-items:center;justify-content:center;color:var(--l600);padding:0}
+.icon-btn:hover{background:var(--l100)}
+.mid{display:flex;gap:12px;align-items:center}
+.video{position:relative;flex:none;width:128px;aspect-ratio:16/9;border-radius:14px;overflow:hidden;background:var(--l200);border:1px solid var(--l200)}
+.video iframe,#player{position:absolute;inset:0;width:100%;height:100%;border:0}
+.empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:6px;font-size:10px;line-height:1.4;background:var(--l100);color:var(--ink)}
+.meta{flex:1;min-width:0}
+.title{font-weight:700;font-size:14px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.author{font-size:11px;color:var(--l600);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:14px}
+.prog{display:flex;align-items:center;gap:8px;margin:10px 0 2px}
+.t{min-width:32px;text-align:center}
+.bar{position:relative;flex:1;height:6px;border-radius:99px;background:var(--l200);cursor:pointer}
+.fill{height:100%;width:0;border-radius:99px;background:var(--l500)}
+.knob{position:absolute;top:50%;left:0;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:#fff;border:3px solid var(--l500)}
+.ctrls{display:flex;justify-content:center;align-items:center;gap:10px;margin:4px 0 0}
+.cb{width:34px;height:34px;border-radius:50%;border:0;background:transparent;display:flex;align-items:center;justify-content:center;color:var(--l600);padding:0}
+.cb:hover{background:var(--l200)}
+.cb.on{background:var(--l200);color:var(--l600)}
+.cb.off{color:var(--l400)}
+.play{width:44px;height:44px;background:var(--l500);color:#fff;box-shadow:0 6px 14px rgba(139,110,232,.35)}
+.play:hover{background:var(--l600)}
+.list{display:none}
+.list::-webkit-scrollbar{display:none}
+.item{display:flex;gap:10px;align-items:center;width:100%;text-align:left;border:0;border-radius:12px;background:transparent;padding:6px 10px;font-size:13px}
+.item:hover{background:var(--l100)}
+.item.act{background:var(--l200);font-weight:600}
+.item .n{font-family:Silkscreen,monospace;font-size:10px;color:var(--l600);min-width:16px}
+.item .tx{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.foot{text-align:center}
+.panel{position:absolute;inset:0;border-radius:28px;background:rgba(248,246,255,.98);padding:12px 14px;display:flex;flex-direction:column;gap:6px;z-index:5}
+.ph{display:flex;align-items:center;gap:8px}
+.ph .msg{flex:1;text-align:right}
+.pr{display:flex;gap:6px}
+.pr input{flex:1;min-width:0}
+.panel[hidden]{display:none}
+.panel input{width:100%;border:1px solid var(--l300);border-radius:12px;padding:7px 10px;font:inherit;font-size:12px;color:var(--ink);background:#fff;outline:none}
+.panel input:focus{border-color:var(--l500)}
+.pbtn{border:1px solid var(--l300);background:var(--l500);color:#fff;border-radius:12px;padding:7px 12px;font-weight:600;font-size:12px;white-space:nowrap}
+.pbtn.ghost{background:#fff;color:var(--l600)}
+.plist{flex:1;overflow-y:auto;scrollbar-width:none;display:flex;flex-direction:column;gap:4px}
+.plist::-webkit-scrollbar{display:none}
+.row{display:flex;align-items:center;gap:8px;font-size:12px;padding:4px 8px;border-radius:10px;background:#fff;border:1px solid var(--l200)}
+.row span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row button{border:0;background:transparent;color:var(--l600);font-size:16px;line-height:1;padding:0 4px}
+.msg{font-size:11px;color:var(--l600);min-height:14px}
+.row.act{background:var(--l200);font-weight:600}
+.row span{cursor:pointer}
+</style>
+</head>
+<body>
+<div class="wrap"><div class="card">
+  <div class="top">
+    <span class="px">Now playing</span>
+    <button class="icon-btn" id="gear" aria-label="설정">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+    </button>
+  </div>
+
+  <div class="mid">
+    <div class="video"><div id="player"></div><div class="empty" id="empty">톱니바퀴에서<br>링크를 추가하세요</div></div>
+    <div class="meta"><div class="title" id="title">—</div><div class="author" id="author"></div></div>
+  </div>
+
+  <div class="prog">
+    <span class="px t" id="cur">0:00</span>
+    <div class="bar" id="bar"><div class="fill" id="fill"></div><div class="knob" id="knob"></div></div>
+    <span class="px t" id="dur">0:00</span>
+  </div>
+
+  <div class="ctrls">
+    <button class="cb off" id="shuffle" aria-label="셔플"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></button>
+    <button class="cb" id="prev" aria-label="이전"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+    <button class="cb play" id="play" aria-label="재생"><svg id="ic-play" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><svg id="ic-pause" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" style="display:none" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
+    <button class="cb" id="next" aria-label="다음"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5l11 7L4 19z"/></svg></button>
+    <button class="cb on" id="loop" aria-label="반복"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 2 4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3"/></svg></button>
+  </div>
+
+  <div class="list" id="list"></div>
+
+  <div class="panel" id="panel" hidden>
+    <div class="ph"><span class="px">Add a song</span><span class="msg" id="msg"></span><button class="icon-btn" id="close" aria-label="닫기">×</button></div>
+    <input id="url" placeholder="YouTube 링크 붙여넣기">
+    <div class="pr"><input id="name" placeholder="제목 (비워두면 자동)"><button class="pbtn" id="add">추가</button></div>
+    <div class="plist" id="plist"></div>
+  </div>
+</div>
+<div class="foot px">Playlist · <span id="count">0</span> tracks</div>
+</div>
+
+
+<script>
+/* ===== 여기에 곡을 직접 넣어도 돼요 (모든 기기에서 똑같이 보여요) =====
+   예) { url: "https://youtu.be/영상ID", title: "곡 제목", author: "가수" }
+*/
+const DEFAULT_TRACKS = [
+];
+
+const KEY = "lavenderPlaylist.v1";
+let tracks = DEFAULT_TRACKS.slice();
+try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); if (Array.isArray(s)) tracks = DEFAULT_TRACKS.concat(s); } catch (e) {}
+tracks = tracks.map(t => ({ id: t.id || parseId(t.url), title: t.title || "", author: t.author || "", url: t.url })).filter(t => t.id);
+
+const $ = id => document.getElementById(id);
+let cur = 0, shuffle = false, loop = true, player = null, ready = false, timer = null;
+
+function parseId(u) {
+  if (!u) return null;
+  u = String(u).trim();
+  if (/^[A-Za-z0-9_-]{11}$/.test(u)) return u;
+  const m = u.match(/(?:youtu\.be\/|v=|embed\/|shorts\/|live\/)([A-Za-z0-9_-]{11})/);
+  return m ? m[1] : null;
+}
+function fmt(s) { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
+function saveUser() {
+  const mine = tracks.filter(t => !DEFAULT_TRACKS.some(d => parseId(d.url) === t.id));
+  try { localStorage.setItem(KEY, JSON.stringify(mine.map(t => ({ url: t.url, title: t.title, author: t.author })))); } catch (e) {}
+}
+
+function renderList() {
+  const list = $("list"); list.textContent = "";
+  tracks.forEach((t, i) => {
+    const b = document.createElement("button");
+    b.className = "item" + (i === cur ? " act" : "");
+    const n = document.createElement("span"); n.className = "n"; n.textContent = String(i + 1).padStart(2, "0");
+    const tx = document.createElement("span"); tx.className = "tx"; tx.textContent = t.title || "YouTube video";
+    b.append(n, tx); b.onclick = () => play(i, true); list.append(b);
+  });
+  $("count").textContent = tracks.length;
+  $("empty").style.display = tracks.length ? "none" : "flex";
+  const act = list.querySelector(".act"); if (act) act.scrollIntoView({ block: "nearest" });
+}
+function renderMeta() {
+  const t = tracks[cur];
+  $("title").textContent = t ? (t.title || "YouTube video") : "—";
+  $("author").textContent = t ? t.author : "";
+}
+function renderPanel() {
+  const p = $("plist"); p.textContent = "";
+  tracks.forEach((t, i) => {
+    const r = document.createElement("div"); r.className = "row" + (i === cur ? " act" : "");
+    const s = document.createElement("span"); s.textContent = t.title || t.url; s.onclick = () => { play(i, true); $("panel").hidden = true; };
+    const x = document.createElement("button"); x.textContent = "×"; x.setAttribute("aria-label", "삭제");
+    x.onclick = () => {
+      if (DEFAULT_TRACKS.some(d => parseId(d.url) === t.id)) { $("msg").textContent = "코드에 넣은 곡은 파일에서 지워주세요"; return; }
+      tracks.splice(i, 1); if (cur >= tracks.length) cur = 0;
+      saveUser(); renderAll(); if (ready && tracks[cur]) player.cueVideoById(tracks[cur].id);
+    };
+    r.append(s, x); p.append(r);
+  });
+}
+function renderAll() { renderList(); renderMeta(); renderPanel(); }
+
+async function meta(id) {
+  try {
+    const r = await fetch("https://noembed.com/embed?url=" + encodeURIComponent("https://www.youtube.com/watch?v=" + id));
+    const j = await r.json();
+    return { title: j.title || "", author: j.author_name || "" };
+  } catch (e) { return { title: "", author: "" }; }
+}
+async function fillMeta() {
+  let changed = false;
+  for (const t of tracks) if (!t.title) { const m = await meta(t.id); if (m.title) { t.title = m.title; t.author = t.author || m.author; changed = true; } }
+  if (changed) { saveUser(); renderAll(); }
+}
+
+function play(i, auto) {
+  if (!tracks.length) return;
+  cur = (i + tracks.length) % tracks.length;
+  renderList(); renderMeta();
+  if (!ready) return;
+  if (auto) player.loadVideoById(tracks[cur].id); else player.cueVideoById(tracks[cur].id);
+}
+function nextIndex() {
+  if (shuffle && tracks.length > 1) { let n; do { n = Math.floor(Math.random() * tracks.length); } while (n === cur); return n; }
+  return cur + 1;
+}
+function onEnded() {
+  const n = nextIndex();
+  if (n >= tracks.length && !loop) { setPlaying(false); return; }
+  play(n, true);
+}
+function setPlaying(on) { $("ic-play").style.display = on ? "none" : ""; $("ic-pause").style.display = on ? "" : "none"; }
+
+window.onYouTubeIframeAPIReady = function () {
+  player = new YT.Player("player", {
+    width: "100%", height: "100%",
+    videoId: tracks[0] ? tracks[0].id : undefined,
+    playerVars: Object.assign({ playsinline: 1, rel: 0, modestbranding: 1, controls: 0, disablekb: 1 }, /^https?:/.test(location.protocol) ? { origin: location.origin } : {}),
+    events: {
+      onReady: () => { ready = true; if (tracks.length) player.cueVideoById(tracks[cur].id); timer = setInterval(tick, 500); },
+      onStateChange: e => {
+        if (e.data === YT.PlayerState.PLAYING) setPlaying(true);
+        else if (e.data === YT.PlayerState.PAUSED || e.data === YT.PlayerState.CUED) setPlaying(false);
+        else if (e.data === YT.PlayerState.ENDED) onEnded();
+      },
+      onError: e => {
+        const why = { 2: "잘못된 영상 링크예요", 5: "브라우저 재생 오류예요", 100: "삭제되었거나 비공개 영상이에요", 101: "외부 재생이 막힌 영상이에요", 150: "외부 재생이 막힌 영상이에요", 153: "파일로 열었거나 주소 정보가 없어서 막혔어요 (github.io 주소로 열어주세요)" }[e.data] || "재생 오류";
+        $("author").textContent = "⚠ " + why + " (" + e.data + ")";
+        if (tracks.length > 1 && [100, 101, 150].includes(e.data)) setTimeout(() => play(cur + 1, true), 2500);
+      }
+    }
+  });
+};
+const ytTag = document.createElement("script"); ytTag.src = "https://www.youtube.com/iframe_api"; document.head.appendChild(ytTag);
+
+function tick() {
+  if (!ready || !player.getDuration) return;
+  const d = player.getDuration() || 0, c = player.getCurrentTime() || 0, p = d ? c / d * 100 : 0;
+  $("fill").style.width = p + "%"; $("knob").style.left = p + "%";
+  $("cur").textContent = fmt(c); $("dur").textContent = fmt(d);
+}
+$("bar").addEventListener("click", e => {
+  if (!ready) return;
+  const r = $("bar").getBoundingClientRect(), d = player.getDuration() || 0;
+  player.seekTo(d * Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), true);
+});
+
+$("play").onclick = () => {
+  if (!tracks.length) { $("author").textContent = "먼저 톱니바퀴에서 곡을 추가하세요"; return; }
+  if (!ready) { $("author").textContent = "플레이어를 불러오는 중이거나 YouTube가 막혀 있어요 · 새로고침해 보세요"; return; }
+  const st = player.getPlayerState();
+  if (st === YT.PlayerState.PLAYING) player.pauseVideo(); else player.playVideo();
+};
+$("next").onclick = () => play(shuffle ? nextIndex() : cur + 1, true);
+$("prev").onclick = () => {
+  if (ready && player.getCurrentTime() > 3) player.seekTo(0, true); else play(cur - 1, true);
+};
+$("shuffle").onclick = () => { shuffle = !shuffle; $("shuffle").className = "cb " + (shuffle ? "on" : "off"); };
+$("loop").onclick = () => { loop = !loop; $("loop").className = "cb " + (loop ? "on" : "off"); };
+
+$("gear").onclick = () => { $("panel").hidden = false; $("msg").textContent = ""; renderPanel(); };
+$("close").onclick = () => { $("panel").hidden = true; };
+$("add").onclick = async () => {
+  const id = parseId($("url").value);
+  if (!id) { $("msg").textContent = "유튜브 링크를 확인해 주세요"; return; }
+  if (tracks.some(t => t.id === id)) { $("msg").textContent = "이미 추가된 곡이에요"; return; }
+  $("msg").textContent = "추가하는 중…";
+  const m = await meta(id);
+  tracks.push({ id, url: $("url").value.trim(), title: $("name").value.trim() || m.title, author: m.author });
+  saveUser(); $("url").value = ""; $("name").value = ""; $("msg").textContent = "추가됐어요";
+  const first = tracks.length === 1;
+  renderAll(); if (first && ready) player.cueVideoById(tracks[0].id);
+};
+
+renderAll(); fillMeta();
+</script>
+</body>
+</html>
