@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lavender Visit Counter Widget</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Retro Pixel + Clean Modern Sans Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
+  <!-- Phosphor Icons -->
+  <script src="https://unpkg.com/@phosphor-icons/web"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            pixel: ['Silkscreen', 'monospace'],
+          },
+          colors: {
+            lavender: {
+              50: '#F8F6FF',
+              100: '#F2EEFF',
+              200: '#E5DDFB',
+              300: '#CFC1F7',
+              400: '#9B80EC',
+              500: '#8B6EE8',
+              600: '#6D4CE6',
+            }
+          },
+          boxShadow: {
+            'widget': '0 4px 20px -4px rgba(139, 110, 232, 0.08)',
+            'tooltip': '0 3px 10px rgba(109, 76, 230, 0.22)',
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Smooth SVG path & dot transitions */
+    .chart-line {
+      transition: d 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .chart-area {
+      transition: d 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .data-dot {
+      transition: cx 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+                  cy 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+                  r 0.2s ease,
+                  stroke-width 0.2s ease;
+    }
+    .tooltip-badge {
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+                  opacity 0.18s ease;
+    }
+    @keyframes popFade {
+      0% { opacity: 0; transform: scale(0.95); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+    .animate-modal {
+      animation: popFade 0.18s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="bg-transparent min-h-screen flex items-center justify-center p-3 sm:p-5 select-none">
+
+  <!-- Outer Wrapper with Side Navigation Arrows (<  Card  >) -->
+  <div class="w-full max-w-[440px] flex flex-col items-center gap-2">
+    <div class="w-full flex items-center justify-center gap-1.5 sm:gap-2.5">
+
+      <!-- Left Arrow: Previous Week -->
+      <button
+        id="prev-week-btn"
+        onclick="changeWeek(-1)"
+        title="이전 주 기록 보기"
+        class="w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-lavender-300 hover:text-lavender-600 hover:bg-lavender-100/80 active:scale-90 transition-all shrink-0"
+        aria-label="이전 주"
+      >
+        <i class="ph-bold ph-caret-left text-sm sm:text-base"></i>
+      </button>
+
+      <!-- Main Lavender Graph Card -->
+      <div class="relative flex-1 bg-gradient-to-b from-[#FAF8FF] to-[#F6F2FF] border border-lavender-200 rounded-2xl px-4 pt-5 pb-4 sm:px-5 sm:pt-6 sm:pb-4 shadow-widget overflow-visible group">
+
+        <!-- Subtle Top-Right Controls (Appear softly on hover or always accessible) -->
+        <div class="absolute top-2.5 right-3 z-20 flex items-center gap-1 opacity-55 group-hover:opacity-100 transition-opacity">
+          <button
+            onclick="incrementTodayManual()"
+            title="오늘 방문 +1 테스트"
+            class="px-1.5 py-0.5 rounded-md bg-white/80 hover:bg-lavender-500 text-lavender-500 hover:text-white border border-lavender-200 font-pixel text-[9px] transition-colors shadow-2xs"
+          >
+            +1
+          </button>
+          <button
+            onclick="openSettingsModal()"
+            title="위젯 설정 및 초기화"
+            class="w-6 h-6 rounded-md bg-white/80 hover:bg-lavender-100 text-lavender-400 hover:text-lavender-600 border border-lavender-200 flex items-center justify-center transition-colors"
+          >
+            <i class="ph-bold ph-gear text-xs"></i>
+          </button>
+        </div>
+
+        <!-- SVG Line Chart Container -->
+        <div class="relative w-full aspect-[16/10] min-h-[165px]">
+          <svg id="visit-chart-svg" viewBox="0 0 340 195" class="w-full h-full overflow-visible">
+            <defs>
+              <!-- Soft Lavender Area Gradient under the line -->
+              <linearGradient id="lavenderAreaGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="#8B6EE8" stop-opacity="0.16" />
+                <stop offset="100%" stop-color="#8B6EE8" stop-opacity="0.03" />
+              </linearGradient>
+            </defs>
+
+            <!-- Horizontal Dashed Guidelines (Centered nicely without Y-axis text) -->
+            <line x1="18" y1="36" x2="322" y2="36" stroke="#ECE6FA" stroke-width="1.2" stroke-dasharray="2.5 3" />
+            <line x1="18" y1="88" x2="322" y2="88" stroke="#ECE6FA" stroke-width="1.2" stroke-dasharray="2.5 3" />
+            <line x1="18" y1="140" x2="322" y2="140" stroke="#ECE6FA" stroke-width="1.2" stroke-dasharray="2.5 3" />
+
+            <!-- Area Fill Polygon/Path -->
+            <path id="chart-area-path" class="chart-area" fill="url(#lavenderAreaGrad)" d="" />
+
+            <!-- Connecting Line Path -->
+            <path
+              id="chart-line-path"
+              class="chart-line"
+              fill="none"
+              stroke="#B49DF2"
+              stroke-width="2.1"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              d=""
+            />
+
+            <!-- Interactive Vertical Hover Columns & Dots Group -->
+            <g id="chart-points-layer"></g>
+
+            <!-- X-Axis Day Labels (M T W T F S S) -->
+            <g id="chart-xaxis-layer"></g>
+          </svg>
+
+          <!-- Floating Lavender Speech-Bubble Tooltip Badge (Hidden until hover) -->
+          <div
+            id="chart-tooltip"
+            class="tooltip-badge opacity-0 pointer-events-none absolute top-0 left-0 -translate-x-1/2 -translate-y-full z-10 flex flex-col items-center"
+          >
+            <div class="bg-lavender-400 text-white px-2.5 py-1 rounded-lg shadow-tooltip flex items-center gap-1 whitespace-nowrap">
+              <span id="tooltip-label" class="font-pixel text-[10px] tracking-tight font-bold">0</span>
+            </div>
+            <!-- Small speech bubble pointer triangle -->
+            <div class="w-0 h-0 border-l-[4.5px] border-l-transparent border-r-[4.5px] border-r-transparent border-t-[5px] border-t-lavender-400 -mt-[0.5px]"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Arrow: Next Week -->
+      <button
+        id="next-week-btn"
+        onclick="changeWeek(1)"
+        title="다음 주 기록 보기"
+        class="w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-lavender-300 hover:text-lavender-600 hover:bg-lavender-100/80 active:scale-90 transition-all shrink-0 disabled:opacity-25 disabled:pointer-events-none"
+        aria-label="다음 주"
+      >
+        <i class="ph-bold ph-caret-right text-sm sm:text-base"></i>
+      </button>
+
+    </div>
+
+    <!-- Subtle Minimal Bottom Summary (No noisy brand text, clean Notion aesthetic) -->
+    <div class="flex items-center justify-center gap-2 text-[10px] font-pixel text-lavender-400/85 tracking-widest">
+      <span id="week-range-label">THIS WEEK</span>
+      <span>·</span>
+      <span id="week-total-label">TOTAL 0</span>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- SETTINGS & DATA RESET MODAL                                           -->
+  <!-- ===================================================================== -->
+  <div id="settings-modal" class="hidden fixed inset-0 z-50 bg-slate-900/25 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="bg-white border border-lavender-200 rounded-2xl w-full max-w-xs p-4 shadow-xl animate-modal">
+      <div class="flex items-center justify-between pb-2.5 border-b border-lavender-100">
+        <span class="font-pixel text-xs text-lavender-600 font-bold">VISIT COUNTER</span>
+        <button onclick="closeSettingsModal()" class="w-6 h-6 rounded-full hover:bg-lavender-100 flex items-center justify-center text-slate-400">
+          <i class="ph-bold ph-x text-xs"></i>
+        </button>
+      </div>
+
+      <div class="py-3.5 flex flex-col gap-3 text-xs text-slate-600">
+        <!-- Total Lifetime Stats -->
+        <div class="bg-lavender-50 border border-lavender-200/80 rounded-xl p-3 flex items-center justify-between">
+          <div>
+            <p class="text-[11px] text-lavender-400 font-medium">누적 총 방문 횟수</p>
+            <p id="modal-total-visits" class="font-pixel text-base font-bold text-lavender-600 mt-0.5">0</p>
+          </div>
+          <div class="text-right">
+            <p class="text-[11px] text-lavender-400 font-medium">오늘 방문</p>
+            <p id="modal-today-visits" class="font-pixel text-base font-bold text-slate-700 mt-0.5">0</p>
+          </div>
+        </div>
+
+        <!-- Edit Today's Count Directly -->
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-medium text-slate-600">오늘 카운트 직접 조절</span>
+          <div class="flex items-center gap-1.5">
+            <button onclick="adjustTodayCount(-1)" class="w-7 h-7 rounded-lg bg-lavender-100 hover:bg-lavender-200 text-lavender-700 font-bold flex items-center justify-center">-</button>
+            <span id="modal-adjust-val" class="font-pixel text-xs w-7 text-center font-bold text-slate-700">0</span>
+            <button onclick="adjustTodayCount(1)" class="w-7 h-7 rounded-lg bg-lavender-100 hover:bg-lavender-200 text-lavender-700 font-bold flex items-center justify-center">+</button>
+          </div>
+        </div>
+
+        <!-- Sample / Clean Reset Options -->
+        <div class="pt-2 border-t border-lavender-100 flex flex-col gap-1.5">
+          <button
+            onclick="resetToCleanZero()"
+            class="w-full py-2 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-500 font-semibold text-xs transition-colors flex items-center justify-center gap-1.5"
+          >
+            <i class="ph-bold ph-arrow-counter-clockwise"></i>
+            <span>샘플 지우고 0부터 새로 시작</span>
+          </button>
+        </div>
+      </div>
+
+      <button onclick="closeSettingsModal()" class="w-full py-2 rounded-xl bg-lavender-500 hover:bg-lavender-600 text-white font-semibold text-xs transition-colors">
+        닫기
+      </button>
+    </div>
+  </div>
+
+  <!-- Subtle Floating Feedback Toast -->
+  <div id="toast" class="fixed bottom-3 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-200 translate-y-1">
+    <div id="toast-msg" class="bg-lavender-600 text-white font-pixel text-[10px] px-3 py-1.5 rounded-full shadow-md"></div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. STORAGE & DATE UTILITIES
+    // =========================================================================
+    const STORAGE_KEY = 'lavender_notion_visit_counter_v1';
+    const DAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+
+    // Chart SVG coordinate constants (Centered horizontally across 340px viewBox)
+    const CHART_X_START = 32;
+    const CHART_X_END = 308;
+    const Y_HIGH = 36;
+    const Y_MEDIUM = 88;
+    const Y_LOW = 140;
+    const X_AXIS_Y = 172;
+
+    let weekOffset = 0; // 0 = current week, -1 = last week, etc.
+    let hoveredDayIndex = null; // 0..6 (Mon..Sun) only active while hovering
+    let visitData = {}; // { "YYYY-MM-DD": number }
+
+    function toDateKey(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function parseDateKey(key) {
+      const [y, m, d] = key.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    // Get Monday-to-Sunday Date objects for a given weekOffset (0 = this week)
+    function getWeekDates(offset = 0) {
+      const now = new Date();
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const jsDay = today.getDay(); // 0 (Sun) .. 6 (Sat)
+      const diffToMonday = jsDay === 0 ? -6 : 1 - jsDay;
+
+      const monday = new Date(today);
+      monday.setDate(today.getDate() + diffToMonday + offset * 7);
+
+      const days = [];
+      for (let i = 0; i < 7; i++) {
+        const d = new Date(monday);
+        d.setDate(monday.getDate() + i);
+        days.push(d);
+      }
+      return days;
+    }
+
+    function formatShortMonthDay(dateObj) {
+      return `${dateObj.getMonth() + 1}/${dateObj.getDate()}`;
+    }
+
+    // =========================================================================
+    // 2. INITIALIZE & AUTO-INCREMENT VISIT ON LOAD
+    // =========================================================================
+    function initVisitCounter() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          visitData = JSON.parse(raw) || {};
+        } else {
+          // Seed subtle initial sample data for current week so chart looks alive on first open
+          const thisWeek = getWeekDates(0);
+          const todayKey = toDateKey(new Date());
+          const samplePattern = [4, 2, 2, 0, 4, 5, 2];
+          thisWeek.forEach((d, idx) => {
+            const k = toDateKey(d);
+            if (k < todayKey) {
+              visitData[k] = samplePattern[idx];
+            }
+          });
+        }
+      } catch (e) {
+        visitData = {};
+      }
+
+      // Auto-increment today's visit count whenever Notion loads this widget
+      const todayKey = toDateKey(new Date());
+      visitData[todayKey] = (Number(visitData[todayKey]) || 0) + 1;
+      persistData();
+
+      // Keep tooltip hidden by default until user hovers over a point
+      hoveredDayIndex = null;
+      renderChart();
+    }
+
+    function persistData() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(visitData));
+      } catch (e) {
+        console.warn('Storage unavailable:', e);
+      }
+    }
+
+    // =========================================================================
+    // 3. CHART RENDERING LOGIC
+    // =========================================================================
+    function renderChart() {
+      const weekDates = getWeekDates(weekOffset);
+      const todayKey = toDateKey(new Date());
+
+      const counts = weekDates.map(d => {
+        const key = toDateKey(d);
+        return Math.max(0, Number(visitData[key]) || 0);
+      });
+
+      const weekTotal = counts.reduce((acc, v) => acc + v, 0);
+      const maxVal = Math.max(4, ...counts);
+
+      // Update subtle footer labels & next-week arrow state
+      const rangeStart = formatShortMonthDay(weekDates[0]);
+      const rangeEnd = formatShortMonthDay(weekDates[6]);
+      document.getElementById('week-range-label').textContent =
+        weekOffset === 0 ? `THIS WEEK (${rangeStart} - ${rangeEnd})` : `${rangeStart} - ${rangeEnd}`;
+      document.getElementById('week-total-label').textContent = `TOTAL ${weekTotal}`;
+      document.getElementById('next-week-btn').disabled = weekOffset >= 0;
+
+      // Compute SVG coordinates for each of the 7 days
+      const stepX = (CHART_X_END - CHART_X_START) / 6;
+      const points = counts.map((val, idx) => {
+        const x = CHART_X_START + idx * stepX;
+        const ratio = maxVal > 0 ? val / maxVal : 0;
+        const y = Y_LOW - ratio * (Y_LOW - Y_HIGH);
+        return {
+          idx,
+          x,
+          y,
+          val,
+          date: weekDates[idx],
+          dateKey: toDateKey(weekDates[idx]),
+          isToday: toDateKey(weekDates[idx]) === todayKey,
+          dayLetter: DAY_LETTERS[idx]
+        };
+      });
+
+      // Build SVG line & area paths
+      const lineD = points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+      const areaD = `${lineD} L ${points[6].x.toFixed(1)} ${Y_LOW} L ${points[0].x.toFixed(1)} ${Y_LOW} Z`;
+
+      document.getElementById('chart-line-path').setAttribute('d', lineD);
+      document.getElementById('chart-area-path').setAttribute('d', areaD);
+
+      // Render Dots & Invisible Wide Hover Hitboxes
+      const pointsLayer = document.getElementById('chart-points-layer');
+      pointsLayer.innerHTML = points.map(p => {
+        const isHovered = hoveredDayIndex === p.idx;
+        const radius = isHovered ? 5 : 4;
+        const strokeColor = isHovered ? '#7D5CE6' : '#B49DF2';
+        const strokeWidth = isHovered ? 2.6 : 2.1;
+
+        return `
+          <g
+            class="cursor-pointer"
+            onmouseenter="setHoveredDay(${p.idx})"
+            onmouseleave="clearHoveredDay()"
+            onclick="handlePointClick(${p.idx})"
+          >
+            <!-- Wide transparent vertical hit zone for effortless hover/tap -->
+            <rect x="${p.x - stepX / 2}" y="12" width="${stepX}" height="168" fill="transparent" />
+
+            <!-- Soft outer halo only when hovered -->
+            ${isHovered ? `<circle cx="${p.x}" cy="${p.y}" r="9" fill="#8B6EE8" opacity="0.16" />` : ''}
+
+            <!-- White circle with lavender ring -->
+            <circle
+              class="data-dot"
+              cx="${p.x}"
+              cy="${p.y}"
+              r="${radius}"
+              fill="#FFFFFF"
+              stroke="${strokeColor}"
+              stroke-width="${strokeWidth}"
+            />
+          </g>
+        `;
+      }).join('');
+
+      // Render X-Axis Labels (M T W T F S S)
+      const xAxisLayer = document.getElementById('chart-xaxis-layer');
+      xAxisLayer.innerHTML = points.map(p => {
+        const isHovered = hoveredDayIndex === p.idx;
+        const fillClass = p.isToday
+          ? 'fill-lavender-600 font-bold'
+          : (isHovered ? 'fill-lavender-500 font-bold' : 'fill-lavender-400/80');
+
+        return `
+          <g
+            class="cursor-pointer"
+            onmouseenter="setHoveredDay(${p.idx})"
+            onmouseleave="clearHoveredDay()"
+            onclick="handlePointClick(${p.idx})"
+          >
+            <text
+              x="${p.x}"
+              y="${X_AXIS_Y}"
+              text-anchor="middle"
+              class="font-pixel text-[10px] ${fillClass} transition-colors"
+            >${p.dayLetter}</text>
+            ${p.isToday ? `<circle cx="${p.x}" cy="${X_AXIS_Y + 6}" r="1.6" fill="#6D4CE6" />` : ''}
+          </g>
+        `;
+      }).join('');
+
+      // Show tooltip ONLY when a day point is hovered; otherwise keep hidden
+      const tooltip = document.getElementById('chart-tooltip');
+      if (hoveredDayIndex !== null && points[hoveredDayIndex]) {
+        updateTooltipPosition(points[hoveredDayIndex]);
+        tooltip.classList.remove('opacity-0');
+        tooltip.classList.add('opacity-100');
+      } else {
+        tooltip.classList.remove('opacity-100');
+        tooltip.classList.add('opacity-0');
+      }
+    }
+
+    function updateTooltipPosition(point) {
+      const tooltip = document.getElementById('chart-tooltip');
+      const label = document.getElementById('tooltip-label');
+      const dateStr = formatShortMonthDay(point.date);
+
+      label.textContent = `${dateStr} · ${point.val}`;
+
+      // Convert SVG viewBox coordinates (340 x 195) into responsive percentage positions
+      const leftPct = (point.x / 340) * 100;
+      const topPct = (point.y / 195) * 100;
+
+      tooltip.style.left = `${leftPct}%`;
+      tooltip.style.top = `calc(${topPct}% - 10px)`;
+    }
+
+    // =========================================================================
+    // 4. USER INTERACTIONS (Explicitly bound to window for inline onclick)
+    // =========================================================================
+    window.setHoveredDay = function(idx) {
+      if (hoveredDayIndex === idx) return;
+      hoveredDayIndex = idx;
+      renderChart();
+    };
+
+    window.clearHoveredDay = function() {
+      if (hoveredDayIndex === null) return;
+      hoveredDayIndex = null;
+      renderChart();
+    };
+
+    window.handlePointClick = function(idx) {
+      window.setHoveredDay(idx);
+      const weekDates = getWeekDates(weekOffset);
+      const clickedKey = toDateKey(weekDates[idx]);
+      const todayKey = toDateKey(new Date());
+      if (clickedKey === todayKey) {
+        showToast(`TODAY VISITS: ${visitData[todayKey] || 0}`);
+      }
+    };
+
+    window.changeWeek = function(delta) {
+      const nextOffset = weekOffset + delta;
+      if (nextOffset > 0) return;
+      weekOffset = nextOffset;
+      hoveredDayIndex = null;
+      renderChart();
+    };
+
+    window.incrementTodayManual = function() {
+      const todayKey = toDateKey(new Date());
+      visitData[todayKey] = (Number(visitData[todayKey]) || 0) + 1;
+      persistData();
+
+      if (weekOffset !== 0) {
+        weekOffset = 0;
+      }
+      renderChart();
+      showToast(`TODAY +1 (${visitData[todayKey]})`);
+    };
+
+    window.openSettingsModal = function() {
+      const todayKey = toDateKey(new Date());
+      const todayCount = Number(visitData[todayKey]) || 0;
+      const totalAll = Object.values(visitData).reduce((acc, n) => acc + (Number(n) || 0), 0);
+
+      document.getElementById('modal-total-visits').textContent = totalAll;
+      document.getElementById('modal-today-visits').textContent = todayCount;
+      document.getElementById('modal-adjust-val').textContent = todayCount;
+
+      document.getElementById('settings-modal').classList.remove('hidden');
+    };
+
+    window.closeSettingsModal = function() {
+      document.getElementById('settings-modal').classList.add('hidden');
+    };
+
+    window.adjustTodayCount = function(delta) {
+      const todayKey = toDateKey(new Date());
+      const current = Number(visitData[todayKey]) || 0;
+      const updated = Math.max(0, current + delta);
+      visitData[todayKey] = updated;
+      persistData();
+
+      if (weekOffset !== 0) {
+        weekOffset = 0;
+      }
+      renderChart();
+
+      const totalAll = Object.values(visitData).reduce((acc, n) => acc + (Number(n) || 0), 0);
+      document.getElementById('modal-total-visits').textContent = totalAll;
+      document.getElementById('modal-today-visits').textContent = updated;
+      document.getElementById('modal-adjust-val').textContent = updated;
+    };
+
+    window.resetToCleanZero = function() {
+      const todayKey = toDateKey(new Date());
+      visitData = { [todayKey]: 1 };
+      persistData();
+
+      weekOffset = 0;
+      hoveredDayIndex = null;
+      renderChart();
+      window.closeSettingsModal();
+      showToast('RESET COMPLETE · TODAY 1');
+    };
+
+    let toastTimer = null;
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      const msgEl = document.getElementById('toast-msg');
+      msgEl.textContent = message;
+
+      toast.classList.remove('opacity-0', 'translate-y-1');
+      toast.classList.add('opacity-100', 'translate-y-0');
+
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.remove('opacity-100', 'translate-y-0');
+        toast.classList.add('opacity-0', 'translate-y-1');
+      }, 1800);
+    }
+
+    // Start widget on load
+    window.addEventListener('DOMContentLoaded', initVisitCounter);
+  </script>
+</body>
+</html>
