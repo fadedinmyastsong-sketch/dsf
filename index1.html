@@ -1,0 +1,1443 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lavender Braindump Widget</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Pretendard & Inter Fonts -->
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Phosphor Icons for crisp SNS icons -->
+  <script src="https://unpkg.com/@phosphor-icons/web"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Pretendard', 'Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+          },
+          colors: {
+            lavender: {
+              50: '#FAF8FF',
+              100: '#F3EEFF',
+              200: '#E5DCFD',
+              300: '#D0BFFA',
+              400: '#B397F5',
+              500: '#956DF0',
+              600: '#7C4CE6',
+              700: '#6538CC',
+            }
+          },
+          boxShadow: {
+            'soft': '0 4px 20px -2px rgba(149, 109, 240, 0.08)',
+            'card': '0 2px 10px rgba(149, 109, 240, 0.04)',
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Custom Scrollbar for Notion Embed Elegance */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #E5DCFD;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #D0BFFA;
+    }
+
+    /* Hide scrollbar for horizontal tag pills while keeping scrollability */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    @keyframes popIn {
+      0% { opacity: 0; transform: translateY(-6px) scale(0.985); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .animate-pop {
+      animation: popIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes heartBounce {
+      0%, 100% { transform: scale(1); }
+      45% { transform: scale(1.28); }
+    }
+    .animate-heart {
+      animation: heartBounce 0.3s ease;
+    }
+  </style>
+</head>
+<body class="bg-lavender-50 text-slate-800 antialiased min-h-screen flex justify-center py-4 px-3 sm:py-6 sm:px-4 selection:bg-lavender-200 selection:text-lavender-700">
+
+  <!-- Main Widget Container (Optimized for Notion Embed & Mobile/Desktop) -->
+  <main class="w-full max-w-[540px] flex flex-col gap-3.5">
+
+    <!-- Minimal Top Utility Bar (No Title Text, Clean Tabs & Profile Settings Trigger) -->
+    <header class="bg-white/90 backdrop-blur-md border border-lavender-200 rounded-2xl px-3.5 py-2.5 shadow-card flex items-center justify-between gap-2 sticky top-3 z-20">
+      <!-- Primary View Switcher: All Feed vs Regram Collection -->
+      <div class="flex items-center gap-1.5 bg-lavender-100/80 p-1 rounded-xl">
+        <button
+          id="tab-all"
+          onclick="setMainTab('all')"
+          class="px-3 py-1.5 rounded-lg text-xs sm:text-[13px] font-semibold transition-all flex items-center gap-1.5 bg-white text-lavender-600 shadow-xs"
+        >
+          <i class="ph-fill ph-sparkle text-sm"></i>
+          <span>전체 피드</span>
+          <span id="count-all" class="text-[11px] bg-lavender-100 text-lavender-600 px-1.5 py-0.2 rounded-full font-medium">0</span>
+        </button>
+
+        <button
+          id="tab-regram"
+          onclick="setMainTab('regram')"
+          class="px-3 py-1.5 rounded-lg text-xs sm:text-[13px] font-medium transition-all flex items-center gap-1.5 text-slate-500 hover:text-lavender-600"
+        >
+          <i class="ph-bold ph-repeat text-sm"></i>
+          <span>리그램</span>
+          <span id="count-regram" class="text-[11px] bg-white/70 text-slate-500 px-1.5 py-0.2 rounded-full font-medium">0</span>
+        </button>
+      </div>
+
+      <!-- Profile Quick Trigger & Settings Button -->
+      <div class="flex items-center gap-1.5">
+        <button
+          onclick="openProfileModal()"
+          title="프로필 및 위젯 설정"
+          class="flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-xl hover:bg-lavender-100/80 border border-transparent hover:border-lavender-200 transition-all group"
+        >
+          <img id="header-avatar" src="" alt="프로필" class="w-6 h-6 rounded-full object-cover border border-lavender-300 bg-lavender-100" />
+          <span id="header-name" class="text-xs font-semibold text-slate-700 group-hover:text-lavender-600 max-w-[84px] truncate"></span>
+          <i class="ph ph-gear text-lavender-500 text-base group-hover:rotate-45 transition-transform duration-300"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- Composer Box (Quick Braindump Input) -->
+    <section id="composer-card" class="bg-white border border-lavender-200 rounded-2xl p-4 shadow-soft transition-all focus-within:border-lavender-400">
+      <div class="flex gap-3">
+        <!-- Clickable Avatar to open Profile Settings -->
+        <button onclick="openProfileModal()" title="프로필 사진 변경" class="shrink-0 self-start group relative">
+          <img id="composer-avatar" src="" alt="내 프로필" class="w-10 h-10 rounded-full object-cover border-2 border-lavender-200 group-hover:border-lavender-400 transition-all bg-lavender-100" />
+          <span class="absolute -bottom-0.5 -right-0.5 w-4 h-4 bg-lavender-500 text-white rounded-full flex items-center justify-center shadow-xs opacity-90 group-hover:scale-110 transition-transform">
+            <i class="ph-bold ph-pencil-simple text-[9px]"></i>
+          </span>
+        </button>
+
+        <div class="flex-1 min-w-0 flex flex-col gap-2.5">
+          <!-- Text Input -->
+          <textarea
+            id="post-input"
+            rows="2"
+            placeholder="무슨 일이 일어나고 있나요?"
+            class="w-full resize-none border-0 bg-transparent text-[14px] sm:text-[15px] leading-relaxed text-slate-800 placeholder:text-lavender-400/80 focus:outline-none"
+          ></textarea>
+
+          <!-- Image Preview Grid (if images attached) -->
+          <div id="composer-image-preview" class="hidden grid grid-cols-2 gap-2 pt-1"></div>
+
+          <!-- Selected Tags for Current Post + Inline Custom Tag Creator -->
+          <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+            <!-- Selected tags badges rendered here -->
+            <div id="composer-selected-tags" class="flex flex-wrap items-center gap-1.5"></div>
+
+            <!-- Add / Create Custom Tag Input -->
+            <div class="relative inline-flex items-center">
+              <div class="flex items-center bg-lavender-50 border border-lavender-200 focus-within:border-lavender-400 rounded-full px-2.5 py-1 text-xs transition-all">
+                <i class="ph ph-hash text-lavender-400 mr-1 text-xs"></i>
+                <input
+                  id="new-tag-input"
+                  type="text"
+                  maxlength="16"
+                  placeholder="태그 추가 (Enter)"
+                  class="bg-transparent w-24 sm:w-28 text-xs text-slate-700 placeholder:text-lavender-400 focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onclick="handleAddTagFromInput()"
+                  title="태그 생성 및 적용"
+                  class="text-lavender-500 hover:text-lavender-700 ml-1 font-bold"
+                >
+                  <i class="ph-bold ph-plus text-xs"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Quick Select Existing User-Created Tags (Only shown when user has created tags) -->
+          <div id="composer-existing-tags-wrapper" class="hidden items-center gap-1.5 flex-wrap pt-0.5 border-t border-lavender-100/80">
+            <span class="text-[11px] text-lavender-400 mr-0.5">내 태그:</span>
+            <div id="composer-existing-tags" class="flex flex-wrap gap-1"></div>
+          </div>
+
+          <!-- Bottom Action Bar -->
+          <div class="flex items-center justify-between pt-2 border-t border-lavender-100">
+            <div class="flex items-center gap-1">
+              <!-- Image Upload Trigger -->
+              <label
+                for="image-upload-input"
+                title="사진 첨부 (최대 4장)"
+                class="w-8 h-8 rounded-full flex items-center justify-center text-lavender-500 hover:bg-lavender-100 cursor-pointer transition-colors"
+              >
+                <i class="ph ph-image text-lg"></i>
+              </label>
+              <input id="image-upload-input" type="file" accept="image/*" multiple class="hidden" onchange="handleImageUpload(event)" />
+
+              <!-- Emoji Quick Insert -->
+              <div class="relative">
+                <button
+                  type="button"
+                  onclick="toggleEmojiPicker()"
+                  title="이모지 삽입"
+                  class="w-8 h-8 rounded-full flex items-center justify-center text-lavender-500 hover:bg-lavender-100 transition-colors"
+                >
+                  <i class="ph ph-smiley text-lg"></i>
+                </button>
+                <!-- Mini Lavender Emoji Popover -->
+                <div id="emoji-picker" class="hidden absolute left-0 top-9 bg-white border border-lavender-200 rounded-xl shadow-lg p-2 z-30 w-52 grid grid-cols-6 gap-1">
+                  <!-- Populated via JS -->
+                </div>
+              </div>
+
+              <!-- Pin immediately toggle -->
+              <button
+                type="button"
+                id="compose-pin-btn"
+                onclick="toggleComposePin()"
+                title="작성 즉시 상단 고정"
+                class="h-8 px-2.5 rounded-full flex items-center gap-1 text-xs font-medium text-slate-400 hover:bg-lavender-100 hover:text-lavender-600 transition-colors"
+              >
+                <i class="ph ph-push-pin text-sm"></i>
+                <span class="hidden sm:inline">고정</span>
+              </button>
+            </div>
+
+            <!-- SEND Button -->
+            <button
+              type="button"
+              id="send-btn"
+              onclick="submitPost()"
+              class="bg-lavender-500 hover:bg-lavender-600 active:scale-95 disabled:opacity-40 disabled:pointer-events-none text-white text-xs font-bold tracking-wider px-4 py-2 rounded-full shadow-xs transition-all flex items-center gap-1.5"
+            >
+              <span>SEND</span>
+              <i class="ph-fill ph-paper-plane-tilt text-xs"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Dynamic Custom Tag Filter Bar (Only appears once user creates tags; no default #목록) -->
+    <section id="custom-tag-bar" class="hidden items-center justify-between gap-2 bg-white/80 border border-lavender-200 rounded-2xl px-3 py-2 shadow-card">
+      <div id="tag-filter-list" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+        <!-- Rendered dynamically from user's custom tags -->
+      </div>
+      <button
+        onclick="openTagManagerModal()"
+        title="내 태그 관리"
+        class="shrink-0 text-[11px] font-medium text-lavender-500 hover:text-lavender-700 hover:bg-lavender-100 px-2 py-1 rounded-lg transition-colors flex items-center gap-1"
+      >
+        <i class="ph ph-sliders-horizontal text-xs"></i>
+        <span>태그 관리</span>
+      </button>
+    </section>
+
+    <!-- Feed Stream Container -->
+    <section id="feed-container" class="flex flex-col gap-3 pb-8">
+      <!-- Posts rendered here dynamically -->
+    </section>
+
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 1: Profile & Widget Settings Modal                              -->
+  <!-- ===================================================================== -->
+  <div id="profile-modal" class="hidden fixed inset-0 z-50 bg-slate-900/30 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white border border-lavender-200 rounded-3xl w-full max-w-md p-5 shadow-xl animate-pop">
+      <div class="flex items-center justify-between pb-3 border-b border-lavender-100">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-lavender-500"></span>
+          <h2 class="text-sm font-bold text-slate-800">프로필 및 위젯 설정</h2>
+        </div>
+        <button onclick="closeProfileModal()" class="w-7 h-7 rounded-full hover:bg-lavender-100 flex items-center justify-center text-slate-400 hover:text-slate-600">
+          <i class="ph-bold ph-x text-sm"></i>
+        </button>
+      </div>
+
+      <div class="py-4 flex flex-col gap-4">
+        <!-- Avatar Upload & Preview -->
+        <div class="flex flex-col items-center gap-3">
+          <div class="relative group">
+            <img id="modal-avatar-preview" src="" alt="프로필 미리보기" class="w-20 h-20 rounded-full object-cover border-3 border-lavender-300 shadow-sm bg-lavender-100" />
+            <label for="avatar-file-input" class="absolute inset-0 rounded-full bg-black/35 text-white opacity-0 group-hover:opacity-100 flex flex-col items-center justify-center cursor-pointer transition-opacity text-[11px] font-medium">
+              <i class="ph-bold ph-camera text-base mb-0.5"></i>
+              <span>사진 변경</span>
+            </label>
+            <input id="avatar-file-input" type="file" accept="image/*" class="hidden" onchange="handleAvatarFileChange(event)" />
+          </div>
+
+          <div class="flex items-center gap-2">
+            <label for="avatar-file-input" class="text-xs font-semibold text-lavender-600 bg-lavender-100 hover:bg-lavender-200 px-3 py-1.5 rounded-full cursor-pointer transition-colors">
+              내 사진 업로드
+            </label>
+          </div>
+
+          <!-- Cute Lavender SVG Preset Avatars -->
+          <div class="w-full">
+            <p class="text-[11px] text-slate-400 text-center mb-2">또는 기본 아이콘 선택</p>
+            <div id="preset-avatars" class="flex items-center justify-center gap-2.5">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Display Name & Handle Inputs -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">닉네임</label>
+            <input
+              id="modal-name-input"
+              type="text"
+              maxlength="20"
+              placeholder="닉네임 입력"
+              class="w-full px-3 py-2 text-sm bg-lavender-50/70 border border-lavender-200 rounded-xl focus:outline-none focus:border-lavender-500"
+            />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">아이디 (@핸들)</label>
+            <input
+              id="modal-handle-input"
+              type="text"
+              maxlength="20"
+              placeholder="my_lavender"
+              class="w-full px-3 py-2 text-sm bg-lavender-50/70 border border-lavender-200 rounded-xl focus:outline-none focus:border-lavender-500"
+            />
+          </div>
+        </div>
+
+        <!-- Data Management Utility -->
+        <div class="pt-2 border-t border-lavender-100 flex items-center justify-between text-xs text-slate-500">
+          <span>데이터 관리</span>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="exportDataJSON()" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-lavender-100 text-slate-600 hover:text-lavender-700 transition-colors">
+              백업 복사
+            </button>
+            <button type="button" onclick="confirmResetData()" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-500 transition-colors">
+              전체 초기화
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-3 border-t border-lavender-100">
+        <button onclick="closeProfileModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:bg-slate-100 transition-colors">
+          취소
+        </button>
+        <button onclick="saveProfileSettings()" class="px-5 py-2 rounded-xl text-xs font-bold bg-lavender-500 hover:bg-lavender-600 text-white shadow-xs transition-colors">
+          저장하기
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 2: Custom Tag Manager Modal                                     -->
+  <!-- ===================================================================== -->
+  <div id="tag-modal" class="hidden fixed inset-0 z-50 bg-slate-900/30 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white border border-lavender-200 rounded-3xl w-full max-w-sm p-5 shadow-xl animate-pop">
+      <div class="flex items-center justify-between pb-3 border-b border-lavender-100">
+        <h2 class="text-sm font-bold text-slate-800">내 커스텀 태그 관리</h2>
+        <button onclick="closeTagManagerModal()" class="w-7 h-7 rounded-full hover:bg-lavender-100 flex items-center justify-center text-slate-400">
+          <i class="ph-bold ph-x text-sm"></i>
+        </button>
+      </div>
+
+      <div class="py-4 flex flex-col gap-3">
+        <div class="flex gap-1.5">
+          <input
+            id="modal-new-tag-input"
+            type="text"
+            maxlength="16"
+            placeholder="새 태그 이름 입력..."
+            class="flex-1 px-3 py-2 text-xs bg-lavender-50 border border-lavender-200 rounded-xl focus:outline-none focus:border-lavender-500"
+          />
+          <button onclick="addTagFromModal()" class="px-3.5 py-2 bg-lavender-500 hover:bg-lavender-600 text-white text-xs font-bold rounded-xl">
+            추가
+          </button>
+        </div>
+
+        <div id="modal-tag-list" class="flex flex-wrap gap-1.5 max-h-48 overflow-y-auto pt-1">
+          <!-- User tags with delete buttons -->
+        </div>
+      </div>
+
+      <div class="flex justify-end pt-2 border-t border-lavender-100">
+        <button onclick="closeTagManagerModal()" class="px-4 py-1.5 rounded-xl text-xs font-semibold bg-lavender-100 text-lavender-700 hover:bg-lavender-200">
+          완료
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 3: Image Lightbox & Custom Confirm / Toast Message Box          -->
+  <!-- ===================================================================== -->
+  <div id="lightbox-modal" onclick="closeLightbox()" class="hidden fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-xs flex items-center justify-center p-4 cursor-zoom-out">
+    <img id="lightbox-img" src="" alt="확대 이미지" class="max-w-full max-h-[88vh] rounded-2xl shadow-2xl border-2 border-white/20 object-contain" />
+  </div>
+
+  <!-- Custom Non-blocking Toast Notification -->
+  <div id="toast-box" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 translate-y-2">
+    <div id="toast-message" class="bg-slate-800/90 backdrop-blur-md text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2"></div>
+  </div>
+
+  <!-- Custom Confirm Dialog (Replaces window.confirm) -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-slate-900/30 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white border border-lavender-200 rounded-2xl w-full max-w-xs p-5 shadow-xl animate-pop text-center">
+      <p id="confirm-text" class="text-sm font-medium text-slate-700 mb-4 leading-relaxed"></p>
+      <div class="flex justify-center gap-2">
+        <button onclick="closeConfirmModal(false)" class="flex-1 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200">취소</button>
+        <button onclick="closeConfirmModal(true)" class="flex-1 py-2 rounded-xl text-xs font-bold bg-rose-500 text-white hover:bg-rose-600">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. STATE & STORAGE MANAGEMENT
+    // =========================================================================
+    const STORAGE_KEY = 'lavender_braindump_widget_v1';
+
+    // Cute Lavender SVG Data URIs for built-in avatars (No external image URL breakage)
+    const PRESET_AVATARS = [
+      `data:image/svg+xml;utf8,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="50" fill="#EDE9FE"/><circle cx="50" cy="40" r="18" fill="#A78BFA"/><path d="M22 86c4-18 16-26 28-26s24 8 28 26" fill="#8B5CF6"/></svg>')}`,
+      `data:image/svg+xml;utf8,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="50" fill="#F3E8FF"/><path d="M50 22l7 16 17 2-12 12 3 17-15-8-15 8 3-17-12-12 17-2z" fill="#9333EA" opacity="0.75"/></svg>')}`,
+      `data:image/svg+xml;utf8,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="50" fill="#E0E7FF"/><path d="M50 74C50 74 24 57 24 39a14 14 0 0 1 26-7 14 14 0 0 1 26 7c0 18-26 35-26 35z" fill="#818CF8"/></svg>')}`,
+      `data:image/svg+xml;utf8,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="50" fill="#F5F3FF"/><circle cx="38" cy="45" r="5" fill="#7C3AED"/><circle cx="62" cy="45" r="5" fill="#7C3AED"/><path d="M40 60q10 9 20 0" stroke="#7C3AED" stroke-width="4" fill="none" stroke-linecap="round"/></svg>')}`
+    ];
+
+    const QUICK_EMOJIS = ['💜', '🪻', '✨', '🌙', '☁️', '🫧', '🧸', '🎀', '📝', '💡', '🎧', '☕'];
+
+    // Default clean state (No preset #목록 tags as requested)
+    const defaultState = {
+      profile: {
+        name: '라벤더',
+        handle: 'my_space',
+        avatar: PRESET_AVATARS[0]
+      },
+      customTags: [], // Starts empty so user creates their own tags
+      posts: [
+        {
+          id: 'post_welcome_1',
+          content: '빠르게 잡생각을 적어보아요 💜\n상단 고정 버튼으로 중요한 메모를 맨 위에 두고, 리그램 버튼으로 다시 보고 싶은 글만 따로 모아볼 수 있어요.',
+          images: [],
+          tags: [],
+          pinned: true,
+          regrammed: false,
+          regramCount: 0,
+          liked: true,
+          likeCount: 1,
+          createdAt: Date.now() - 1000 * 60 * 3,
+          replies: []
+        },
+        {
+          id: 'post_welcome_2',
+          content: '오른쪽 위 프로필 아이콘을 누르면 프로필 사진과 닉네임을 내 취향대로 바꿀 수 있어요 ✨',
+          images: [],
+          tags: [],
+          pinned: false,
+          regrammed: true,
+          regramCount: 1,
+          liked: false,
+          likeCount: 0,
+          createdAt: Date.now() - 1000 * 60 * 14,
+          replies: []
+        }
+      ]
+    };
+
+    let state = loadState();
+
+    // Ephemeral UI state
+    let currentMainTab = 'all'; // 'all' | 'regram'
+    let activeTagFilter = null; // string | null
+    let composerImages = [];
+    let composerSelectedTags = [];
+    let composerPinNext = false;
+    let tempModalAvatar = '';
+    let openReplyBoxId = null;
+    let editingPostId = null;
+    let confirmCallback = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return JSON.parse(JSON.stringify(defaultState));
+        const parsed = JSON.parse(raw);
+        return {
+          profile: { ...defaultState.profile, ...(parsed.profile || {}) },
+          customTags: Array.isArray(parsed.customTags) ? parsed.customTags : [],
+          posts: Array.isArray(parsed.posts) ? parsed.posts : []
+        };
+      } catch (e) {
+        console.error('Failed to load state:', e);
+        return JSON.parse(JSON.stringify(defaultState));
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        showToast('저장 공간이 부족해요. 이미지 크기를 줄여보세요.');
+      }
+    }
+
+    // =========================================================================
+    // 2. INITIALIZATION & EVENT LISTENERS
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      renderProfileUI();
+      renderEmojiPicker();
+      renderTagSystem();
+      renderFeed();
+
+      // Keyboard shortcut: Cmd/Ctrl + Enter to SEND post
+      const postInput = document.getElementById('post-input');
+      postInput.addEventListener('keydown', (e) => {
+        if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+          e.preventDefault();
+          submitPost();
+        }
+      });
+
+      // Enter key in new tag input
+      const tagInput = document.getElementById('new-tag-input');
+      tagInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          handleAddTagFromInput();
+        }
+      });
+
+      const modalTagInput = document.getElementById('modal-new-tag-input');
+      modalTagInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          addTagFromModal();
+        }
+      });
+
+      // Close emoji picker on outside click
+      document.addEventListener('click', (e) => {
+        const picker = document.getElementById('emoji-picker');
+        if (!picker.classList.contains('hidden') && !e.target.closest('#emoji-picker') && !e.target.closest('[onclick="toggleEmojiPicker()"]')) {
+          picker.classList.add('hidden');
+        }
+      });
+
+      // Refresh relative timestamps every 30 seconds
+      setInterval(() => {
+        if (!editingPostId && !openReplyBoxId) {
+          renderFeed();
+        }
+      }, 30000);
+    });
+
+    // =========================================================================
+    // 3. PROFILE CUSTOMIZATION (Avatar Upload, Name, Handle)
+    // =========================================================================
+    function renderProfileUI() {
+      const { name, handle, avatar } = state.profile;
+      document.getElementById('header-avatar').src = avatar;
+      document.getElementById('header-name').textContent = name;
+      document.getElementById('composer-avatar').src = avatar;
+    }
+
+    function openProfileModal() {
+      tempModalAvatar = state.profile.avatar;
+      document.getElementById('modal-avatar-preview').src = tempModalAvatar;
+      document.getElementById('modal-name-input').value = state.profile.name;
+      document.getElementById('modal-handle-input').value = state.profile.handle;
+
+      // Render preset avatar buttons
+      const presetContainer = document.getElementById('preset-avatars');
+      presetContainer.innerHTML = PRESET_AVATARS.map((svgUrl, idx) => `
+        <button
+          type="button"
+          onclick="selectPresetAvatar(${idx})"
+          class="w-10 h-10 rounded-full overflow-hidden border-2 transition-all hover:scale-105 ${tempModalAvatar === svgUrl ? 'border-lavender-500 ring-2 ring-lavender-200' : 'border-lavender-200'}"
+        >
+          <img src="${svgUrl}" alt="프리셋 ${idx + 1}" class="w-full h-full object-cover" />
+        </button>
+      `).join('');
+
+      document.getElementById('profile-modal').classList.remove('hidden');
+    }
+
+    function closeProfileModal() {
+      document.getElementById('profile-modal').classList.add('hidden');
+    }
+
+    function selectPresetAvatar(index) {
+      tempModalAvatar = PRESET_AVATARS[index];
+      document.getElementById('modal-avatar-preview').src = tempModalAvatar;
+    }
+
+    function handleAvatarFileChange(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      // Compress/Resize avatar to 240x240 so localStorage stays lightweight
+      resizeImageToDataURL(file, 240, 0.85, (dataUrl) => {
+        tempModalAvatar = dataUrl;
+        document.getElementById('modal-avatar-preview').src = tempModalAvatar;
+      });
+      event.target.value = '';
+    }
+
+    function saveProfileSettings() {
+      const nameVal = document.getElementById('modal-name-input').value.trim() || '라벤더';
+      let handleVal = document.getElementById('modal-handle-input').value.trim().replace(/^@+/, '') || 'my_space';
+
+      state.profile = {
+        name: nameVal,
+        handle: handleVal,
+        avatar: tempModalAvatar || PRESET_AVATARS[0]
+      };
+
+      saveState();
+      renderProfileUI();
+      renderFeed();
+      closeProfileModal();
+      showToast('프로필 설정이 저장되었어요 💜');
+    }
+
+    // =========================================================================
+    // 4. CUSTOM TAG SYSTEM (No Preset #목록, User-Created Only)
+    // =========================================================================
+    function createOrSelectCustomTag(rawTag) {
+      const cleanTag = rawTag.trim().replace(/^#+/, '').replace(/\s+/g, '_');
+      if (!cleanTag) return;
+
+      if (!state.customTags.includes(cleanTag)) {
+        state.customTags.push(cleanTag);
+        saveState();
+      }
+      if (!composerSelectedTags.includes(cleanTag)) {
+        composerSelectedTags.push(cleanTag);
+      }
+      renderTagSystem();
+    }
+
+    function handleAddTagFromInput() {
+      const input = document.getElementById('new-tag-input');
+      if (!input.value.trim()) return;
+      createOrSelectCustomTag(input.value);
+      input.value = '';
+    }
+
+    function toggleComposerTag(tag) {
+      if (composerSelectedTags.includes(tag)) {
+        composerSelectedTags = composerSelectedTags.filter(t => t !== tag);
+      } else {
+        composerSelectedTags.push(tag);
+      }
+      renderTagSystem();
+    }
+
+    function addTagFromModal() {
+      const input = document.getElementById('modal-new-tag-input');
+      const cleanTag = input.value.trim().replace(/^#+/, '').replace(/\s+/g, '_');
+      if (!cleanTag) return;
+
+      if (!state.customTags.includes(cleanTag)) {
+        state.customTags.push(cleanTag);
+        saveState();
+        renderTagSystem();
+        renderModalTagList();
+        showToast(`#${cleanTag} 태그가 추가되었어요`);
+      }
+      input.value = '';
+    }
+
+    function deleteCustomTag(tag) {
+      state.customTags = state.customTags.filter(t => t !== tag);
+      composerSelectedTags = composerSelectedTags.filter(t => t !== tag);
+      if (activeTagFilter === tag) activeTagFilter = null;
+      // Also remove tag from existing posts cleanly
+      state.posts.forEach(p => {
+        if (Array.isArray(p.tags)) {
+          p.tags = p.tags.filter(t => t !== tag);
+        }
+      });
+      saveState();
+      renderTagSystem();
+      renderModalTagList();
+      renderFeed();
+    }
+
+    function setTagFilter(tag) {
+      activeTagFilter = (activeTagFilter === tag) ? null : tag;
+      renderTagSystem();
+      renderFeed();
+    }
+
+    function renderTagSystem() {
+      // 1. Composer currently selected tags
+      const selectedEl = document.getElementById('composer-selected-tags');
+      selectedEl.innerHTML = composerSelectedTags.map(tag => `
+        <span class="inline-flex items-center gap-1 bg-lavender-500 text-white text-[11px] font-semibold px-2.5 py-0.5 rounded-full">
+          #${escapeHTML(tag)}
+          <button type="button" onclick="toggleComposerTag('${escapeJS(tag)}')" class="hover:text-lavender-200">
+            <i class="ph-bold ph-x text-[10px]"></i>
+          </button>
+        </span>
+      `).join('');
+
+      // 2. Composer quick-pick from previously created user tags
+      const existingWrapper = document.getElementById('composer-existing-tags-wrapper');
+      const existingEl = document.getElementById('composer-existing-tags');
+      const unselectedUserTags = state.customTags.filter(t => !composerSelectedTags.includes(t));
+
+      if (unselectedUserTags.length > 0) {
+        existingWrapper.classList.remove('hidden');
+        existingWrapper.classList.add('flex');
+        existingEl.innerHTML = unselectedUserTags.map(tag => `
+          <button
+            type="button"
+            onclick="toggleComposerTag('${escapeJS(tag)}')"
+            class="text-[11px] bg-lavender-50 hover:bg-lavender-100 text-lavender-600 border border-lavender-200 px-2 py-0.5 rounded-full transition-colors"
+          >
+            +#${escapeHTML(tag)}
+          </button>
+        `).join('');
+      } else {
+        existingWrapper.classList.add('hidden');
+        existingWrapper.classList.remove('flex');
+      }
+
+      // 3. Top Filter Bar (Hidden if user hasn't created any tags yet!)
+      const filterBar = document.getElementById('custom-tag-bar');
+      const filterList = document.getElementById('tag-filter-list');
+
+      if (state.customTags.length > 0) {
+        filterBar.classList.remove('hidden');
+        filterBar.classList.add('flex');
+
+        const allPill = `
+          <button
+            onclick="setTagFilter(null)"
+            class="shrink-0 px-2.5 py-1 rounded-full text-xs font-semibold transition-all ${activeTagFilter === null ? 'bg-lavender-500 text-white shadow-xs' : 'bg-lavender-50 text-slate-600 hover:bg-lavender-100'}"
+          >
+            전체 태그
+          </button>
+        `;
+
+        const tagPills = state.customTags.map(tag => {
+          const isActive = activeTagFilter === tag;
+          return `
+            <button
+              onclick="setTagFilter('${escapeJS(tag)}')"
+              class="shrink-0 px-2.5 py-1 rounded-full text-xs font-medium transition-all flex items-center gap-1 ${isActive ? 'bg-lavender-500 text-white font-semibold shadow-xs' : 'bg-lavender-50 text-lavender-700 hover:bg-lavender-100'}"
+            >
+              <span>#${escapeHTML(tag)}</span>
+            </button>
+          `;
+        }).join('');
+
+        filterList.innerHTML = allPill + tagPills;
+      } else {
+        filterBar.classList.add('hidden');
+        filterBar.classList.remove('flex');
+      }
+    }
+
+    function openTagManagerModal() {
+      renderModalTagList();
+      document.getElementById('tag-modal').classList.remove('hidden');
+    }
+
+    function closeTagManagerModal() {
+      document.getElementById('tag-modal').classList.add('hidden');
+    }
+
+    function renderModalTagList() {
+      const list = document.getElementById('modal-tag-list');
+      if (state.customTags.length === 0) {
+        list.innerHTML = `<p class="text-xs text-slate-400 py-4 text-center w-full">아직 만든 태그가 없어요. 위 입력창에서 나만의 태그를 만들어보세요!</p>`;
+        return;
+      }
+      list.innerHTML = state.customTags.map(tag => `
+        <span class="inline-flex items-center gap-1.5 bg-lavender-100 text-lavender-700 text-xs font-semibold px-3 py-1.5 rounded-full">
+          <span>#${escapeHTML(tag)}</span>
+          <button onclick="deleteCustomTag('${escapeJS(tag)}')" class="w-4 h-4 rounded-full bg-white/80 hover:bg-rose-500 hover:text-white flex items-center justify-center transition-colors">
+            <i class="ph-bold ph-x text-[10px]"></i>
+          </button>
+        </span>
+      `).join('');
+    }
+
+    // =========================================================================
+    // 5. COMPOSER ACTIONS (Images, Emojis, Pin Toggle, Submit)
+    // =========================================================================
+    function renderEmojiPicker() {
+      const picker = document.getElementById('emoji-picker');
+      picker.innerHTML = QUICK_EMOJIS.map(emoji => `
+        <button
+          type="button"
+          onclick="insertEmoji('${emoji}')"
+          class="w-7 h-7 rounded-lg hover:bg-lavender-100 flex items-center justify-center text-base transition-transform hover:scale-110"
+        >${emoji}</button>
+      `).join('');
+    }
+
+    function toggleEmojiPicker() {
+      document.getElementById('emoji-picker').classList.toggle('hidden');
+    }
+
+    function insertEmoji(emoji) {
+      const textarea = document.getElementById('post-input');
+      const start = textarea.selectionStart;
+      const end = textarea.selectionEnd;
+      const val = textarea.value;
+      textarea.value = val.substring(0, start) + emoji + val.substring(end);
+      textarea.focus();
+      textarea.selectionStart = textarea.selectionEnd = start + emoji.length;
+    }
+
+    function toggleComposePin() {
+      composerPinNext = !composerPinNext;
+      const btn = document.getElementById('compose-pin-btn');
+      if (composerPinNext) {
+        btn.classList.add('bg-lavender-100', 'text-lavender-600', 'font-semibold');
+        btn.classList.remove('text-slate-400');
+        btn.querySelector('i').classList.replace('ph', 'ph-fill');
+      } else {
+        btn.classList.remove('bg-lavender-100', 'text-lavender-600', 'font-semibold');
+        btn.classList.add('text-slate-400');
+        btn.querySelector('i').classList.replace('ph-fill', 'ph');
+      }
+    }
+
+    function handleImageUpload(event) {
+      const files = Array.from(event.target.files || []);
+      if (!files.length) return;
+
+      const remainingSlots = 4 - composerImages.length;
+      if (remainingSlots <= 0) {
+        showToast('사진은 최대 4장까지 첨부할 수 있어요.');
+        return;
+      }
+
+      files.slice(0, remainingSlots).forEach(file => {
+        resizeImageToDataURL(file, 900, 0.82, (dataUrl) => {
+          composerImages.push(dataUrl);
+          renderComposerImages();
+        });
+      });
+      event.target.value = '';
+    }
+
+    function removeComposerImage(index) {
+      composerImages.splice(index, 1);
+      renderComposerImages();
+    }
+
+    function renderComposerImages() {
+      const container = document.getElementById('composer-image-preview');
+      if (composerImages.length === 0) {
+        container.classList.add('hidden');
+        container.innerHTML = '';
+        return;
+      }
+      container.classList.remove('hidden');
+      container.innerHTML = composerImages.map((src, idx) => `
+        <div class="relative rounded-xl overflow-hidden border border-lavender-200 aspect-4/3 bg-lavender-50 group">
+          <img src="${src}" alt="첨부 미리보기" class="w-full h-full object-cover" />
+          <button
+            type="button"
+            onclick="removeComposerImage(${idx})"
+            class="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-slate-900/65 text-white flex items-center justify-center hover:bg-rose-500 transition-colors"
+          >
+            <i class="ph-bold ph-x text-xs"></i>
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function submitPost() {
+      const inputEl = document.getElementById('post-input');
+      const pendingTagInput = document.getElementById('new-tag-input');
+
+      // If user typed a tag in the tag box and forgot to press Enter, include it automatically
+      if (pendingTagInput.value.trim()) {
+        createOrSelectCustomTag(pendingTagInput.value);
+        pendingTagInput.value = '';
+      }
+
+      const content = inputEl.value.trim();
+      if (!content && composerImages.length === 0) {
+        inputEl.focus();
+        showToast('내용이나 사진을 입력해주세요 ✨');
+        return;
+      }
+
+      const newPost = {
+        id: 'post_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        content,
+        images: [...composerImages],
+        tags: [...composerSelectedTags],
+        pinned: composerPinNext,
+        regrammed: false,
+        regramCount: 0,
+        liked: false,
+        likeCount: 0,
+        createdAt: Date.now(),
+        replies: []
+      };
+
+      state.posts.unshift(newPost);
+      saveState();
+
+      // Reset composer
+      inputEl.value = '';
+      composerImages = [];
+      composerSelectedTags = [];
+      if (composerPinNext) toggleComposePin();
+      renderComposerImages();
+      renderTagSystem();
+
+      // Switch to 'all' tab if currently viewing regram tab so user sees their new post
+      if (currentMainTab === 'regram') {
+        setMainTab('all');
+      } else {
+        renderFeed();
+      }
+    }
+
+    // =========================================================================
+    // 6. FEED TABS, PINNING, REGRAM COLLECTION & POST INTERACTIONS
+    // =========================================================================
+    function setMainTab(tab) {
+      currentMainTab = tab;
+      const tabAll = document.getElementById('tab-all');
+      const tabRegram = document.getElementById('tab-regram');
+
+      if (tab === 'all') {
+        tabAll.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-[13px] font-semibold transition-all flex items-center gap-1.5 bg-white text-lavender-600 shadow-xs';
+        tabRegram.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-[13px] font-medium transition-all flex items-center gap-1.5 text-slate-500 hover:text-lavender-600';
+      } else {
+        tabRegram.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-[13px] font-semibold transition-all flex items-center gap-1.5 bg-white text-lavender-600 shadow-xs';
+        tabAll.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-[13px] font-medium transition-all flex items-center gap-1.5 text-slate-500 hover:text-lavender-600';
+      }
+      renderFeed();
+    }
+
+    function togglePinPost(postId) {
+      const post = state.posts.find(p => p.id === postId);
+      if (!post) return;
+      post.pinned = !post.pinned;
+      saveState();
+      renderFeed();
+      showToast(post.pinned ? '피드 상단에 고정되었어요 📌' : '상단 고정이 해제되었어요');
+    }
+
+    function toggleRegramPost(postId) {
+      const post = state.posts.find(p => p.id === postId);
+      if (!post) return;
+      post.regrammed = !post.regrammed;
+      post.regramCount = post.regrammed ? (post.regramCount || 0) + 1 : Math.max(0, (post.regramCount || 1) - 1);
+      saveState();
+      renderFeed();
+      if (post.regrammed) {
+        showToast('리그램 탭에 모아졌어요 🔁');
+      }
+    }
+
+    function toggleLikePost(postId) {
+      const post = state.posts.find(p => p.id === postId);
+      if (!post) return;
+      post.liked = !post.liked;
+      post.likeCount = post.liked ? (post.likeCount || 0) + 1 : Math.max(0, (post.likeCount || 1) - 1);
+      saveState();
+      renderFeed();
+    }
+
+    function toggleReplyBox(postId) {
+      openReplyBoxId = (openReplyBoxId === postId) ? null : postId;
+      renderFeed();
+      if (openReplyBoxId) {
+        setTimeout(() => {
+          const input = document.getElementById(`reply-input-${postId}`);
+          if (input) input.focus();
+        }, 40);
+      }
+    }
+
+    function submitReply(postId) {
+      const input = document.getElementById(`reply-input-${postId}`);
+      if (!input) return;
+      const text = input.value.trim();
+      if (!text) return;
+
+      const post = state.posts.find(p => p.id === postId);
+      if (!post) return;
+      if (!Array.isArray(post.replies)) post.replies = [];
+
+      post.replies.push({
+        id: 'rep_' + Date.now(),
+        content: text,
+        createdAt: Date.now()
+      });
+
+      saveState();
+      renderFeed();
+    }
+
+    function deleteReply(postId, replyId) {
+      const post = state.posts.find(p => p.id === postId);
+      if (!post || !post.replies) return;
+      post.replies = post.replies.filter(r => r.id !== replyId);
+      saveState();
+      renderFeed();
+    }
+
+    function startEditPost(postId) {
+      editingPostId = postId;
+      renderFeed();
+    }
+
+    function cancelEditPost() {
+      editingPostId = null;
+      renderFeed();
+    }
+
+    function saveEditPost(postId) {
+      const textarea = document.getElementById(`edit-textarea-${postId}`);
+      if (!textarea) return;
+      const post = state.posts.find(p => p.id === postId);
+      if (!post) return;
+
+      const updated = textarea.value.trim();
+      if (!updated && (!post.images || post.images.length === 0)) {
+        showToast('내용을 입력해주세요');
+        return;
+      }
+      post.content = updated;
+      editingPostId = null;
+      saveState();
+      renderFeed();
+      showToast('메모가 수정되었어요');
+    }
+
+    function requestDeletePost(postId) {
+      openConfirmModal('이 메모를 삭제할까요?', () => {
+        state.posts = state.posts.filter(p => p.id !== postId);
+        saveState();
+        renderFeed();
+        showToast('삭제되었어요');
+      });
+    }
+
+    // =========================================================================
+    // 7. FEED RENDERING
+    // =========================================================================
+    function renderFeed() {
+      const container = document.getElementById('feed-container');
+
+      // Update counters in header tabs
+      const regramTotal = state.posts.filter(p => p.regrammed).length;
+      document.getElementById('count-all').textContent = state.posts.length;
+      document.getElementById('count-regram').textContent = regramTotal;
+
+      // 1. Filter by Main Tab ('all' vs 'regram')
+      let filtered = [...state.posts];
+      if (currentMainTab === 'regram') {
+        filtered = filtered.filter(p => p.regrammed);
+      }
+
+      // 2. Filter by Active Custom Tag (if selected)
+      if (activeTagFilter) {
+        filtered = filtered.filter(p => Array.isArray(p.tags) && p.tags.includes(activeTagFilter));
+      }
+
+      // 3. Sort: Pinned posts stay at top, then newest first
+      filtered.sort((a, b) => {
+        if (a.pinned && !b.pinned) return -1;
+        if (!a.pinned && b.pinned) return 1;
+        return b.createdAt - a.createdAt;
+      });
+
+      // Empty state handling
+      if (filtered.length === 0) {
+        const emptyIcon = currentMainTab === 'regram' ? 'ph-repeat' : 'ph-sparkle';
+        const emptyTitle = currentMainTab === 'regram'
+          ? '아직 리그램한 글이 없어요'
+          : (activeTagFilter ? `#${activeTagFilter} 태그가 달린 글이 없어요` : '첫 번째 브레인덤프를 남겨보세요');
+        const emptySub = currentMainTab === 'regram'
+          ? '피드 카드 아래의 리그램(🔁) 버튼을 누르면 이곳에 따로 모여요.'
+          : '위 입력창에 떠오르는 생각이나 사진을 가볍게 기록해보세요.';
+
+        container.innerHTML = `
+          <div class="bg-white/80 border border-dashed border-lavender-300 rounded-2xl py-12 px-6 text-center flex flex-col items-center gap-2">
+            <div class="w-11 h-11 rounded-full bg-lavender-100 text-lavender-500 flex items-center justify-center mb-1">
+              <i class="ph ${emptyIcon} text-xl"></i>
+            </div>
+            <p class="text-sm font-semibold text-slate-700">${escapeHTML(emptyTitle)}</p>
+            <p class="text-xs text-slate-400 max-w-xs leading-relaxed">${escapeHTML(emptySub)}</p>
+          </div>
+        `;
+        return;
+      }
+
+      const { name, handle, avatar } = state.profile;
+
+      container.innerHTML = filtered.map(post => {
+        const isEditing = editingPostId === post.id;
+        const isReplyOpen = openReplyBoxId === post.id;
+        const replies = Array.isArray(post.replies) ? post.replies : [];
+
+        // Image grid layout (1 image full width, 2+ images 2-column grid like reference video)
+        let imagesHTML = '';
+        if (Array.isArray(post.images) && post.images.length > 0) {
+          const gridCols = post.images.length === 1 ? 'grid-cols-1' : 'grid-cols-2';
+          imagesHTML = `
+            <div class="grid ${gridCols} gap-2 mt-2.5">
+              ${post.images.map(imgSrc => `
+                <div onclick="openLightbox('${imgSrc}')" class="rounded-xl overflow-hidden border border-lavender-200/80 bg-lavender-50 aspect-4/3 cursor-zoom-in group">
+                  <img src="${imgSrc}" alt="첨부 이미지" class="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300" />
+                </div>
+              `).join('')}
+            </div>
+          `;
+        }
+
+        // Custom Tags attached to this post
+        let tagsHTML = '';
+        if (Array.isArray(post.tags) && post.tags.length > 0) {
+          tagsHTML = `
+            <div class="flex flex-wrap gap-1.5 mt-2.5">
+              ${post.tags.map(t => `
+                <button
+                  type="button"
+                  onclick="setTagFilter('${escapeJS(t)}')"
+                  class="text-[11px] font-medium bg-lavender-100/80 hover:bg-lavender-200 text-lavender-700 px-2.5 py-0.5 rounded-full transition-colors"
+                >
+                  #${escapeHTML(t)}
+                </button>
+              `).join('')}
+            </div>
+          `;
+        }
+
+        return `
+          <article class="bg-white border ${post.pinned ? 'border-lavender-400 ring-1 ring-lavender-200/70' : 'border-lavender-200'} rounded-2xl p-4 shadow-card hover:border-lavender-300 transition-all animate-pop">
+            <!-- Pinned / Regrammed Status Ribbon -->
+            ${(post.pinned || (currentMainTab === 'regram' && post.regrammed)) ? `
+              <div class="flex items-center gap-3 text-[11px] font-semibold text-lavender-500 mb-2 pl-1">
+                ${post.pinned ? `<span class="inline-flex items-center gap-1"><i class="ph-fill ph-push-pin text-xs"></i> 상단 고정됨</span>` : ''}
+                ${(currentMainTab === 'regram' && post.regrammed) ? `<span class="inline-flex items-center gap-1"><i class="ph-bold ph-repeat text-xs"></i> 리그램됨</span>` : ''}
+              </div>
+            ` : ''}
+
+            <div class="flex gap-3">
+              <!-- User Avatar -->
+              <img src="${avatar}" alt="${escapeHTML(name)}" class="w-10 h-10 rounded-full object-cover border border-lavender-200 shrink-0 bg-lavender-100" />
+
+              <!-- Card Body -->
+              <div class="flex-1 min-w-0">
+                <!-- Author Header Row -->
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-1.5 min-w-0 text-xs sm:text-[13px]">
+                    <span class="font-bold text-slate-800 truncate">${escapeHTML(name)}</span>
+                    <span class="text-slate-400 truncate">@${escapeHTML(handle)}</span>
+                    <span class="text-slate-300">·</span>
+                    <span class="text-slate-400 shrink-0 text-xs">${formatRelativeTime(post.createdAt)}</span>
+                  </div>
+
+                  <!-- Quick Top-Right Controls: Pin, Edit, Delete -->
+                  <div class="flex items-center gap-0.5 shrink-0">
+                    <button
+                      type="button"
+                      onclick="togglePinPost('${post.id}')"
+                      title="${post.pinned ? '고정 해제' : '상단 고정'}"
+                      class="w-7 h-7 rounded-full flex items-center justify-center transition-colors ${post.pinned ? 'text-lavender-600 bg-lavender-100' : 'text-slate-400 hover:text-lavender-600 hover:bg-lavender-50'}"
+                    >
+                      <i class="${post.pinned ? 'ph-fill' : 'ph'} ph-push-pin text-sm"></i>
+                    </button>
+
+                    <button
+                      type="button"
+                      onclick="startEditPost('${post.id}')"
+                      title="수정"
+                      class="w-7 h-7 rounded-full flex items-center justify-center text-slate-400 hover:text-lavender-600 hover:bg-lavender-50 transition-colors"
+                    >
+                      <i class="ph ph-pencil-simple text-sm"></i>
+                    </button>
+
+                    <button
+                      type="button"
+                      onclick="requestDeletePost('${post.id}')"
+                      title="삭제"
+                      class="w-7 h-7 rounded-full flex items-center justify-center text-slate-400 hover:text-rose-500 hover:bg-rose-50 transition-colors"
+                    >
+                      <i class="ph ph-trash text-sm"></i>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Content or Inline Editor -->
+                ${isEditing ? `
+                  <div class="mt-2 flex flex-col gap-2">
+                    <textarea
+                      id="edit-textarea-${post.id}"
+                      rows="3"
+                      class="w-full p-2.5 text-sm bg-lavender-50 border border-lavender-300 rounded-xl focus:outline-none focus:border-lavender-500 resize-none"
+                    >${escapeHTML(post.content)}</textarea>
+                    <div class="flex justify-end gap-1.5">
+                      <button type="button" onclick="cancelEditPost()" class="px-3 py-1 rounded-lg text-xs font-medium text-slate-500 hover:bg-slate-100">취소</button>
+                      <button type="button" onclick="saveEditPost('${post.id}')" class="px-3.5 py-1 rounded-lg text-xs font-bold bg-lavender-500 text-white hover:bg-lavender-600">수정 완료</button>
+                    </div>
+                  </div>
+                ` : `
+                  ${post.content ? `<p class="mt-1.5 text-[14px] sm:text-[15px] text-slate-700 leading-relaxed whitespace-pre-wrap break-words">${escapeHTML(post.content)}</p>` : ''}
+                `}
+
+                <!-- Attached Images -->
+                ${imagesHTML}
+
+                <!-- Custom Tags -->
+                ${tagsHTML}
+
+                <!-- SNS Bottom Action Icons (Reply/Thread, Regram, Like) -->
+                <div class="flex items-center gap-6 mt-3 pt-1 text-slate-400">
+                  <!-- Reply / Follow-up Thread -->
+                  <button
+                    type="button"
+                    onclick="toggleReplyBox('${post.id}')"
+                    class="flex items-center gap-1.5 text-xs hover:text-lavender-600 transition-colors group ${isReplyOpen || replies.length > 0 ? 'text-lavender-500' : ''}"
+                  >
+                    <span class="w-7 h-7 -ml-1.5 rounded-full group-hover:bg-lavender-100 flex items-center justify-center transition-colors">
+                      <i class="${replies.length > 0 ? 'ph-fill' : 'ph'} ph-chat-circle text-base"></i>
+                    </span>
+                    <span>${replies.length}</span>
+                  </button>
+
+                  <!-- Regram / Repost Toggle -->
+                  <button
+                    type="button"
+                    onclick="toggleRegramPost('${post.id}')"
+                    title="리그램 (리그램 탭에 모아보기)"
+                    class="flex items-center gap-1.5 text-xs transition-colors group ${post.regrammed ? 'text-lavender-600 font-semibold' : 'hover:text-lavender-600'}"
+                  >
+                    <span class="w-7 h-7 rounded-full ${post.regrammed ? 'bg-lavender-100' : 'group-hover:bg-lavender-100'} flex items-center justify-center transition-colors">
+                      <i class="ph-bold ph-repeat text-base"></i>
+                    </span>
+                    <span>${post.regramCount || 0}</span>
+                  </button>
+
+                  <!-- Like Heart Toggle -->
+                  <button
+                    type="button"
+                    onclick="toggleLikePost('${post.id}')"
+                    class="flex items-center gap-1.5 text-xs transition-colors group ${post.liked ? 'text-lavender-600 font-semibold' : 'hover:text-lavender-600'}"
+                  >
+                    <span class="w-7 h-7 rounded-full ${post.liked ? 'bg-lavender-100' : 'group-hover:bg-lavender-100'} flex items-center justify-center transition-colors">
+                      <i class="${post.liked ? 'ph-fill text-lavender-500 animate-heart' : 'ph'} ph-heart text-base"></i>
+                    </span>
+                    <span>${post.likeCount || 0}</span>
+                  </button>
+                </div>
+
+                <!-- Mini Thread / Replies Section -->
+                ${(isReplyOpen || replies.length > 0) ? `
+                  <div class="mt-2.5 pt-2.5 border-t border-lavender-100 flex flex-col gap-2">
+                    ${replies.map(rep => `
+                      <div class="flex items-start justify-between gap-2 bg-lavender-50/80 rounded-xl px-3 py-2 text-xs">
+                        <div class="flex-1 min-w-0">
+                          <div class="flex items-center gap-1.5 mb-0.5">
+                            <span class="font-semibold text-slate-700">${escapeHTML(name)}</span>
+                            <span class="text-[11px] text-slate-400">${formatRelativeTime(rep.createdAt)}</span>
+                          </div>
+                          <p class="text-slate-600 whitespace-pre-wrap break-words leading-relaxed">${escapeHTML(rep.content)}</p>
+                        </div>
+                        <button
+                          type="button"
+                          onclick="deleteReply('${post.id}', '${rep.id}')"
+                          class="text-slate-300 hover:text-rose-500 p-0.5"
+                          title="꼬리메모 삭제"
+                        >
+                          <i class="ph-bold ph-x text-[11px]"></i>
+                        </button>
+                      </div>
+                    `).join('')}
+
+                    ${isReplyOpen ? `
+                      <div class="flex items-center gap-1.5 mt-0.5">
+                        <input
+                          id="reply-input-${post.id}"
+                          type="text"
+                          placeholder="이어서 생각 남기기..."
+                          onkeydown="if(event.key==='Enter'){ event.preventDefault(); submitReply('${post.id}'); }"
+                          class="flex-1 bg-lavender-50 border border-lavender-200 focus:border-lavender-400 rounded-full px-3 py-1.5 text-xs text-slate-700 placeholder:text-lavender-400 focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          onclick="submitReply('${post.id}')"
+                          class="bg-lavender-500 hover:bg-lavender-600 text-white text-[11px] font-bold px-3 py-1.5 rounded-full transition-colors"
+                        >
+                          추가
+                        </button>
+                      </div>
+                    ` : ''}
+                  </div>
+                ` : ''}
+
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 8. UTILITIES (Relative Time, Image Compression, Clipboard, Modals)
+    // =========================================================================
+    function formatRelativeTime(timestamp) {
+      const diffSec = Math.max(0, Math.floor((Date.now() - timestamp) / 1000));
+      if (diffSec < 60) return '방금';
+      const diffMin = Math.floor(diffSec / 60);
+      if (diffMin < 60) return `${diffMin}분`;
+      const diffHour = Math.floor(diffMin / 60);
+      if (diffHour < 24) return `${diffHour}시간`;
+      const diffDay = Math.floor(diffHour / 24);
+      if (diffDay < 7) return `${diffDay}일`;
+
+      const d = new Date(timestamp);
+      return `${d.getMonth() + 1}월 ${d.getDate()}일`;
+    }
+
+    function resizeImageToDataURL(file, maxSize, quality, callback) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          let { width, height } = img;
+          if (width > maxSize || height > maxSize) {
+            if (width > height) {
+              height = Math.round((height * maxSize) / width);
+              width = maxSize;
+            } else {
+              width = Math.round((width * maxSize) / height);
+              height = maxSize;
+            }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+          callback(canvas.toDataURL('image/jpeg', quality));
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function openLightbox(src) {
+      document.getElementById('lightbox-img').src = src;
+      document.getElementById('lightbox-modal').classList.remove('hidden');
+    }
+
+    function closeLightbox() {
+      document.getElementById('lightbox-modal').classList.add('hidden');
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const box = document.getElementById('toast-box');
+      const text = document.getElementById('toast-message');
+      text.textContent = msg;
+      box.classList.remove('opacity-0', 'translate-y-2');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        box.classList.add('opacity-0', 'translate-y-2');
+      }, 2400);
+    }
+
+    function openConfirmModal(message, onConfirm) {
+      document.getElementById('confirm-text').textContent = message;
+      confirmCallback = onConfirm;
+      document.getElementById('confirm-modal').classList.remove('hidden');
+    }
+
+    function closeConfirmModal(confirmed) {
+      document.getElementById('confirm-modal').classList.add('hidden');
+      if (confirmed && typeof confirmCallback === 'function') {
+        confirmCallback();
+      }
+      confirmCallback = null;
+    }
+
+    function exportDataJSON() {
+      const jsonStr = JSON.stringify(state, null, 2);
+      const textarea = document.createElement('textarea');
+      textarea.value = jsonStr;
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast('데이터 백업 JSON이 클립보드에 복사되었어요!');
+      } catch (err) {
+        showToast('복사에 실패했어요.');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    function confirmResetData() {
+      closeProfileModal();
+      openConfirmModal('모든 메모와 태그, 프로필 설정을 초기 상태로 되돌릴까요?', () => {
+        localStorage.removeItem(STORAGE_KEY);
+        state = JSON.parse(JSON.stringify(defaultState));
+        activeTagFilter = null;
+        composerSelectedTags = [];
+        composerImages = [];
+        saveState();
+        renderProfileUI();
+        renderTagSystem();
+        renderFeed();
+        showToast('초기화되었어요');
+      });
+    }
+
+    function escapeHTML(str) {
+      if (!str) return '';
+      return str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function escapeJS(str) {
+      return String(str).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    }
+  </script>
+</body>
+</html>
