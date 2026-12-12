@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Lavender Playlist Widget</title>
+<script src="sync-config.js"></script>
+<script src="sync.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
 <style>
 :root{--l50:#F8F6FF;--l100:#F2EEFF;--l200:#E5DDFB;--l300:#CFC1F7;--l400:#9B80EC;--l500:#8B6EE8;--l600:#6D4CE6;--ink:#4B3A9E}
@@ -101,7 +103,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     <div class="plist" id="plist"></div>
   </div>
 </div>
-<div class="foot px">Playlist · <span id="count">0</span> tracks</div>
+<div class="foot px" id="foot">Playlist · <span id="count">0</span> tracks</div>
 </div>
 
 
@@ -128,9 +130,14 @@ function parseId(u) {
   return m ? m[1] : null;
 }
 function fmt(s) { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
+let userEdited = false, remoteOk = false, hadLocal = false;
+try { hadLocal = !!localStorage.getItem(KEY); } catch (e) {}
+
 function saveUser() {
-  const mine = tracks.filter(t => !DEFAULT_TRACKS.some(d => parseId(d.url) === t.id));
-  try { localStorage.setItem(KEY, JSON.stringify(mine.map(t => ({ url: t.url, title: t.title, author: t.author })))); } catch (e) {}
+  const mine = tracks.filter(t => !DEFAULT_TRACKS.some(d => parseId(d.url) === t.id))
+    .map(t => ({ url: t.url, title: t.title, author: t.author }));
+  try { localStorage.setItem(KEY, JSON.stringify(mine)); } catch (e) {}
+  if (window.Sync && Sync.enabled && (remoteOk || userEdited)) Sync.save(KEY, mine);
 }
 
 function renderList() {
@@ -160,7 +167,7 @@ function renderPanel() {
     x.onclick = () => {
       if (DEFAULT_TRACKS.some(d => parseId(d.url) === t.id)) { $("msg").textContent = "코드에 넣은 곡은 파일에서 지워주세요"; return; }
       const wasCur = i === cur;
-      tracks.splice(i, 1); saveUser();
+      tracks.splice(i, 1); userEdited = true; saveUser();
       if (!tracks.length) {
         cur = 0;
         if (ready) { player.stopVideo(); }
@@ -273,12 +280,35 @@ $("add").onclick = async () => {
   $("msg").textContent = "추가하는 중…";
   const m = await meta(id);
   tracks.push({ id, url: $("url").value.trim(), title: $("name").value.trim() || m.title, author: m.author });
-  saveUser(); $("url").value = ""; $("name").value = ""; $("msg").textContent = "추가됐어요";
+  userEdited = true; saveUser(); $("url").value = ""; $("name").value = ""; $("msg").textContent = "추가됐어요";
   const first = tracks.length === 1;
   renderAll(); if (first && ready) player.cueVideoById(tracks[0].id);
 };
 
 renderAll(); fillMeta();
+
+/* ---- 기기 간 동기화 ---- */
+if (window.Sync && Sync.enabled) {
+  const foot = $("foot"), footHTML = foot.innerHTML;
+  let ft;
+  Sync.onStatus(st => {
+    clearTimeout(ft);
+    foot.textContent = st === "saving" ? "Saving" : st === "saved" ? "Synced" : "Sync error";
+    ft = setTimeout(() => { foot.innerHTML = footHTML; $("count").textContent = tracks.length; }, st === "saving" ? 4000 : 1500);
+  });
+  Sync.load(KEY).then(r => {
+    remoteOk = true;
+    if (r && Array.isArray(r.v)) {
+      if (userEdited || isPlaying) return;
+      tracks = DEFAULT_TRACKS.concat(r.v).map(t => ({ id: t.id || parseId(t.url), title: t.title || "", author: t.author || "", url: t.url })).filter(t => t.id);
+      try { localStorage.setItem(KEY, JSON.stringify(r.v)); } catch (e) {}
+      cur = 0; renderAll(); fillMeta();
+      if (ready && tracks[0]) player.cueVideoById(tracks[0].id);
+    } else if (!r && hadLocal && !userEdited) {
+      saveUser();
+    }
+  }).catch(() => {});
+}
 </script>
 </body>
 </html>

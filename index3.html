@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lavender Note Widget</title>
+<script src="sync-config.js"></script>
+<script src="sync.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Quicksand:wght@500;600;700&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
@@ -170,7 +172,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 
   <div class="main">
     <div class="head">
-      <span class="px">Note to self</span>
+      <span class="px" id="label">Note to self</span>
       <div class="ctl">
         <button id="prev" aria-label="이전 글"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
         <span class="px" id="count">1/1</span>
@@ -201,8 +203,14 @@ try {
 const $ = id => document.getElementById(id);
 const box = $("text");
 
+let edited = false;
+let hadLocal = false;
+try { hadLocal = !!localStorage.getItem(KEY); } catch (e) {}
+
 function save() {
+  edited = true;
   try { localStorage.setItem(KEY, JSON.stringify({ notes, i })); } catch (e) {}
+  if (window.Sync && Sync.enabled) Sync.save(KEY, { notes });   /* 문장은 모든 기기와 공유 */
 }
 function fit() {
   const n = (box.textContent || "").length;
@@ -235,6 +243,27 @@ $("del").onclick = () => {
   show(); save();
 };
 show();
+
+/* ---- 기기 간 동기화 ---- */
+if (window.Sync && Sync.enabled) {
+  const label = $("label"), labelText = label.textContent;
+  let lt;
+  Sync.onStatus(st => {
+    clearTimeout(lt);
+    label.textContent = st === "saving" ? "SAVING" : st === "saved" ? "SYNCED" : "SYNC ERR";
+    lt = setTimeout(() => { label.textContent = labelText; }, st === "saving" ? 4000 : 1500);
+  });
+  Sync.load(KEY).then(r => {
+    if (r && r.v && Array.isArray(r.v.notes) && r.v.notes.length) {
+      if (edited) return;
+      notes = r.v.notes; i = Math.min(i, notes.length - 1);
+      show();
+      try { localStorage.setItem(KEY, JSON.stringify({ notes, i })); } catch (e) {}
+    } else if (!r && hadLocal && !edited) {
+      Sync.save(KEY, { notes }, 0);
+    }
+  }).catch(() => {});
+}
 </script>
 </body>
 </html>

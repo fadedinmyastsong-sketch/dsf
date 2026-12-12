@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Lavender Braindump Widget</title>
+<script src="sync-config.js"></script>
+<script src="sync.js"></script>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Pretendard & Inter Fonts -->
@@ -499,12 +501,45 @@
       }
     }
 
+    let bdEdited = false;
+    let bdSyncErrShown = false;
+
     function saveState() {
+      bdEdited = true;
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       } catch (e) {
-        showToast('저장 공간이 부족해요. 이미지 크기를 줄여보세요.');
+        showToast('이 기기 저장 공간이 부족해요. 이미지 크기를 줄여보세요.');
       }
+      if (window.Sync && Sync.enabled) Sync.save(STORAGE_KEY, state, 800);
+    }
+
+    // 다른 기기에서 저장한 내용을 불러와요
+    function syncPullBraindump(hadLocal) {
+      if (!(window.Sync && Sync.enabled)) return;
+      Sync.onStatus(st => {
+        if (st === 'error' && !bdSyncErrShown) {
+          bdSyncErrShown = true;
+          showToast('동기화에 실패했어요. 이 기기에만 저장돼요.');
+        }
+      });
+      Sync.load(STORAGE_KEY, 8000).then(r => {
+        if (r && r.v && typeof r.v === 'object') {
+          if (bdEdited) return;
+          const p = r.v;
+          state = {
+            profile: { ...defaultState.profile, ...(p.profile || {}) },
+            customTags: Array.isArray(p.customTags) ? p.customTags : [],
+            posts: Array.isArray(p.posts) ? p.posts : []
+          };
+          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+          renderProfileUI();
+          renderTagSystem();
+          renderFeed();
+        } else if (!r && hadLocal && !bdEdited) {
+          Sync.save(STORAGE_KEY, state, 0);
+        }
+      }).catch(() => {});
     }
 
     // =========================================================================
@@ -515,6 +550,10 @@
       renderEmojiPicker();
       renderTagSystem();
       renderFeed();
+
+      let hadLocal = false;
+      try { hadLocal = !!localStorage.getItem(STORAGE_KEY); } catch (e) {}
+      syncPullBraindump(hadLocal);
 
       // Keyboard shortcut: Cmd/Ctrl + Enter to SEND post
       const postInput = document.getElementById('post-input');

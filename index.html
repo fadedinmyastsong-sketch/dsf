@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Lavender Visit Counter Widget</title>
+<script src="sync-config.js"></script>
+<script src="sync.js"></script>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Retro Pixel + Clean Modern Sans Fonts -->
@@ -294,25 +296,44 @@
     // =========================================================================
     // 2. INITIALIZE & AUTO-INCREMENT VISIT ON LOAD
     // =========================================================================
-    function initVisitCounter() {
+    let remoteOk = false; // 클라우드에서 한 번이라도 정상으로 불러왔을 때만 클라우드에 저장해요
+
+    async function initVisitCounter() {
+      let local = null;
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) {
-          visitData = JSON.parse(raw) || {};
-        } else {
-          // Seed subtle initial sample data for current week so chart looks alive on first open
-          const thisWeek = getWeekDates(0);
-          const todayKey = toDateKey(new Date());
-          const samplePattern = [4, 2, 2, 0, 4, 5, 2];
-          thisWeek.forEach((d, idx) => {
-            const k = toDateKey(d);
-            if (k < todayKey) {
-              visitData[k] = samplePattern[idx];
-            }
-          });
-        }
-      } catch (e) {
+        if (raw) local = JSON.parse(raw) || {};
+      } catch (e) { local = null; }
+
+      // 먼저 이 기기의 값으로 빠르게 그려두기
+      if (local) { visitData = local; renderChart(); }
+
+      // 클라우드 값 불러오기 (다른 기기에서 쌓은 방문 수 포함)
+      let remote = null;
+      if (window.Sync && Sync.enabled) {
+        try {
+          const r = await Sync.load(STORAGE_KEY);
+          remote = (r && r.v && typeof r.v === 'object') ? r.v : null;
+          remoteOk = true;
+        } catch (e) { remoteOk = false; }
+      }
+
+      if (remote) {
+        visitData = remote;
+      } else if (local) {
+        visitData = local;
+      } else {
         visitData = {};
+        // Seed subtle initial sample data for current week so chart looks alive on first open
+        const thisWeek = getWeekDates(0);
+        const todayKey0 = toDateKey(new Date());
+        const samplePattern = [4, 2, 2, 0, 4, 5, 2];
+        thisWeek.forEach((d, idx) => {
+          const k = toDateKey(d);
+          if (k < todayKey0) {
+            visitData[k] = samplePattern[idx];
+          }
+        });
       }
 
       // Auto-increment today's visit count whenever Notion loads this widget
@@ -331,6 +352,7 @@
       } catch (e) {
         console.warn('Storage unavailable:', e);
       }
+      if (window.Sync && Sync.enabled && remoteOk) Sync.save(STORAGE_KEY, visitData, 300);
     }
 
     // =========================================================================
