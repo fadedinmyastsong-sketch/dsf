@@ -540,6 +540,27 @@
           Sync.save(STORAGE_KEY, state, 0);
         }
       }).catch(() => {});
+
+      // 15초마다 다른 기기에서 바뀐 게 있는지 확인 (글 쓰는 중에는 건너뛰어요)
+      Sync.poll(STORAGE_KEY, 15000, r => {
+        if (!r.v || typeof r.v !== 'object') return;
+        const p = r.v;
+        state = {
+          profile: { ...defaultState.profile, ...(p.profile || {}) },
+          customTags: Array.isArray(p.customTags) ? p.customTags : [],
+          posts: Array.isArray(p.posts) ? p.posts : []
+        };
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+        renderProfileUI();
+        renderTagSystem();
+        renderFeed();
+      }, () => {
+        const ae = document.activeElement;
+        const typing = ae && /^(TEXTAREA|INPUT)$/.test(ae.tagName);
+        const pi = document.getElementById('post-input');
+        return !!(typing || editingPostId !== null || openReplyBoxId !== null ||
+                  composerImages.length > 0 || (pi && pi.value.trim()));
+      });
     }
 
     // =========================================================================

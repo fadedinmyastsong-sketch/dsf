@@ -308,6 +308,21 @@ if (window.Sync && Sync.enabled) {
       saveUser();
     }
   }).catch(() => {});
+
+  /* 15초마다 다른 기기에서 바뀐 곡 목록이 있는지 확인 (재생 중이거나 설정 창이 열려 있으면 건너뛰어요) */
+  Sync.poll(KEY, 15000, r => {
+    if (!Array.isArray(r.v)) return;
+    const curId = tracks[cur] && tracks[cur].id;
+    tracks = DEFAULT_TRACKS.concat(r.v).map(t => ({ id: t.id || parseId(t.url), title: t.title || "", author: t.author || "", url: t.url })).filter(t => t.id);
+    try { localStorage.setItem(KEY, JSON.stringify(r.v)); } catch (e) {}
+    const k = tracks.findIndex(t => t.id === curId);
+    cur = k >= 0 ? k : 0;
+    renderAll(); fillMeta();
+    if (ready) {
+      if (!tracks.length) { player.stopVideo(); setPlaying(false); resetProgress(); }
+      else if (tracks[cur].id !== curId) { player.cueVideoById(tracks[cur].id); resetProgress(); }
+    }
+  }, () => isPlaying || !$("panel").hidden);
 }
 </script>
 </body>

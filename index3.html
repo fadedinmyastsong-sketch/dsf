@@ -263,6 +263,14 @@ if (window.Sync && Sync.enabled) {
       Sync.save(KEY, { notes }, 0);
     }
   }).catch(() => {});
+
+  /* 15초마다 다른 기기에서 바뀐 문장이 있는지 확인 (입력 중에는 건너뛰어요) */
+  Sync.poll(KEY, 15000, r => {
+    if (!r.v || !Array.isArray(r.v.notes) || !r.v.notes.length) return;
+    notes = r.v.notes; i = Math.min(i, notes.length - 1);
+    show();
+    try { localStorage.setItem(KEY, JSON.stringify({ notes, i })); } catch (e) {}
+  }, () => document.activeElement === box);
 }
 </script>
 </body>
